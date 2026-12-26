@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Everything sits inside the 66dp adaptive-icon safe circle (centre 54,54). -->
+    <!-- field of view onto the plate -->
+    <path android:fillColor="#40FF7A1A" android:pathData="M47,58L36,72h36L61,58z" />
+    <!-- print plate -->
+    <path android:fillColor="#FF3A3F4B" android:pathData="M35,72h38a2.5,2.5 0,0 1,0 5h-38a2.5,2.5 0,0 1,0 -5z" />
+    <!-- lens body -->
+    <path android:pathData="M54,44m-16,0a16,16 0,1 1,32 0a16,16 0,1 1,-32 0">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="40" android:startY="28"
+                android:endX="68" android:endY="60" android:startColor="#FFFFA24D" android:endColor="#FFFF5A1A" />
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#FF0B0C10" android:pathData="M54,44m-10,0a10,10 0,1 1,20 0a10,10 0,1 1,-20 0" />
+    <path android:fillColor="#FF1D2027" android:pathData="M54,44m-6.5,0a6.5,6.5 0,1 1,13 0a6.5,6.5 0,1 1,-13 0" />
+    <path android:fillColor="#CCFFFFFF" android:pathData="M51.5,41.5m-2,0a2,2 0,1 1,4 0a2,2 0,1 1,-4 0" />
+    <!-- live dot -->
+    <path android:fillColor="#FFFF4D6D" android:pathData="M69,31m-3,0a3,3 0,1 1,6 0a3,3 0,1 1,-6 0" />
+</vector>

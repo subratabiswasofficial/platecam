@@ -8,28 +8,43 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.net.URLDecoder
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import kotlin.concurrent.thread
 
 /**
- * The password-protected server behind "Share to Workbench".
+ * The server that the Workbench app watches and controls this camera through. Everything needs the login.
  *
- *  GET /stream        MJPEG, boundary "frame"
- *  GET /snapshot.jpg  newest picture
+ *  GET  /stream        MJPEG, boundary "frame"
+ *  GET  /snapshot.jpg  newest picture
+ *  GET  /api/status    what [Remote] tells, as JSON
+ *  POST /api/control   changes something, with the parameters [Remote] knows in the query; answers with the new status
+ *  POST /api/home-camera   passes an ESP32 camera on (id, name, address) or stops that (id, remove=1); see [HomeCameras]
  *
- * It listens on the phone's Wi-Fi address only (not mobile data, not a VPN) and answers
- * private-network peers only. It is separate from [MjpegServer], which has no login.
+ * It listens on one address: the phone's own on Wi-Fi, or the one from Tailscale. It answers only
+ * peers from that same network.
  */
-class ShareServer(val host: String, val port: Int, user: String, pass: String) {
+class WorkbenchServer(val host: String, val port: Int, val login: Login, private val handler: Handler) {
+
+    interface Handler {
+        /** Workbench is really watching, with this login. */
+        fun onWatched(login: Login)
+        fun status(): String
+        fun control(params: Map<String, String>): String
+        /** May take a few seconds, because it looks for the camera. */
+        fun homeCamera(params: Map<String, String>): String
+        /** False while the camera is turned off, though PlateCam runs. */
+        val isCameraOn: Boolean
+    }
 
     private class Client(val socket: Socket) {
         /** When the current write began, or 0 while nothing is being written. */
         @Volatile var writingSince = 0L
     }
 
-    private val auth = DigestAuth(user, pass)
-    private val pool = Executors.newCachedThreadPool { r -> Thread(r, "platecam-share").apply { isDaemon = true } }
+    private val auth = DigestAuth(login.user, login.pass)
+    private val pool = Executors.newCachedThreadPool { r -> Thread(r, "platecam-http").apply { isDaemon = true } }
     private val clients = ConcurrentHashMap.newKeySet<Client>()
     private var serverSocket: ServerSocket? = null
 
@@ -48,10 +63,10 @@ class ShareServer(val host: String, val port: Int, user: String, pass: String) {
         }
         serverSocket = ss
         isRunning = true
-        thread(name = "platecam-share-accept", isDaemon = true) {
+        thread(name = "platecam-http-accept", isDaemon = true) {
             while (isRunning) {
                 val s = try { ss.accept() } catch (_: IOException) { break }
-                if (clients.size >= MAX_CONNECTIONS || !isLocal(s.inetAddress)) { runCatching { s.close() }; continue }
+                if (clients.size >= MAX_CONNECTIONS || !isNear(s.inetAddress)) { runCatching { s.close() }; continue }
                 val c = Client(s)
                 clients += c
                 try { pool.execute { serve(c) } } catch (_: Exception) { clients -= c; runCatching { s.close() } }
@@ -65,7 +80,7 @@ class ShareServer(val host: String, val port: Int, user: String, pass: String) {
         isRunning = false
         runCatching { serverSocket?.close() }
         clients.forEach { runCatching { it.socket.close() } }
-        FrameHub.share.clear() // wakes stream threads waiting for a picture
+        FrameHub.clear() // wakes stream threads waiting for a picture
         pool.shutdownNow()
     }
 
@@ -78,7 +93,9 @@ class ShareServer(val host: String, val port: Int, user: String, pass: String) {
         }
     }
 
-    private fun isLocal(a: InetAddress?) = a != null && (a.isSiteLocalAddress || a.isLinkLocalAddress || a.isLoopbackAddress)
+    private val away = isTailscale(InetAddress.getByName(host))
+    private fun isNear(a: InetAddress?) = a != null &&
+        if (away) isTailscale(a) else a.isSiteLocalAddress || a.isLinkLocalAddress || a.isLoopbackAddress
 
     private fun serve(c: Client) {
         val s = c.socket
@@ -109,14 +126,17 @@ class ShareServer(val host: String, val port: Int, user: String, pass: String) {
                     return
                 }
             }
-            if (method != "GET") {
-                respond(c, "405 Method Not Allowed", "text/plain", "GET only".toByteArray(), "Allow: GET\r\n")
-                return
-            }
-            when (target.substringBefore('?')) {
-                "/stream" -> stream(c)
-                "/snapshot.jpg" -> snapshot(c)
-                else -> respond(c, "404 Not Found", "text/plain", "Not found".toByteArray())
+            val path = target.substringBefore('?')
+            val needs = if (path in CHANGES) "POST" else "GET"
+            when {
+                path !in PATHS -> respond(c, "404 Not Found", "text/plain", "Not found".toByteArray())
+                method != needs -> respond(c, "405 Method Not Allowed", "text/plain", "$needs only".toByteArray(), "Allow: $needs\r\n")
+                !handler.isCameraOn && path in PICTURES -> respond(c, "503 Service Unavailable", "text/plain", "Camera is off".toByteArray())
+                path == "/stream" -> stream(c)
+                path == "/snapshot.jpg" -> snapshot(c)
+                path == "/api/status" -> json(c, handler.status())
+                path == "/api/home-camera" -> json(c, handler.homeCamera(query(target)))
+                else -> json(c, handler.control(query(target)))
             }
         } catch (_: Exception) {
             // viewer went away
@@ -127,8 +147,7 @@ class ShareServer(val host: String, val port: Int, user: String, pass: String) {
     }
 
     private fun stream(c: Client) {
-        FrameHub.shareJoined()
-        FrameHub.viewers[c] = Viewer(c.socket.inetAddress?.hostAddress.orEmpty(), System.currentTimeMillis(), workbench = true)
+        FrameHub.viewerJoined(c)
         try {
             var frame = firstFrame()
             if (frame == null) { cameraNotReady(c); return }
@@ -140,7 +159,8 @@ class ShareServer(val host: String, val port: Int, user: String, pass: String) {
                         "Connection: close\r\n\r\n").toByteArray(Charsets.ISO_8859_1)
                 )
             }
-            while (isRunning) {
+            handler.onWatched(login)
+            while (isRunning && handler.isCameraOn) {
                 val f = frame ?: return
                 write(c) {
                     it.write("--frame\r\nContent-Type: image/jpeg\r\nContent-Length: ${f.jpeg.size}\r\n\r\n".toByteArray(Charsets.ISO_8859_1))
@@ -150,27 +170,33 @@ class ShareServer(val host: String, val port: Int, user: String, pass: String) {
                 FrameHub.bytesSent.addAndGet(f.jpeg.size.toLong())
                 // While the camera restarts, repeat the last picture so viewers don't time out.
                 // If it stays silent, hang up rather than show a frozen print as live.
-                frame = FrameHub.share.awaitNewer(f.seq, REPEAT_AFTER_MS)
+                frame = FrameHub.awaitNewer(f.seq, REPEAT_AFTER_MS)
                     ?: f.takeIf { System.currentTimeMillis() - it.time < GIVE_UP_AFTER_MS }
             }
         } finally {
-            FrameHub.viewers.remove(c)
-            FrameHub.shareLeft()
+            FrameHub.viewerLeft(c)
         }
     }
 
     private fun snapshot(c: Client) {
-        FrameHub.pokeShare()
+        FrameHub.poke()
         val f = firstFrame()
         if (f == null) { cameraNotReady(c); return }
         FrameHub.bytesSent.addAndGet(f.jpeg.size.toLong())
         respond(c, "200 OK", "image/jpeg", f.jpeg)
     }
 
-    private fun firstFrame() = FrameHub.share.awaitFresh(maxAgeMs = 1_000, timeoutMs = 4_500)
+    private fun firstFrame() = FrameHub.awaitFresh(maxAgeMs = 1_000, timeoutMs = 4_500)
 
     private fun cameraNotReady(c: Client) =
         respond(c, "503 Service Unavailable", "text/plain", "Camera is not ready, try again".toByteArray(), "Retry-After: 2\r\n")
+
+    private fun json(c: Client, body: String) = respond(c, "200 OK", "application/json; charset=utf-8", body.toByteArray())
+
+    private fun query(target: String): Map<String, String> =
+        target.substringAfter('?', "").split('&').filter { '=' in it }.associate { it.substringBefore('=') to decode(it.substringAfter('=')) }
+
+    private fun decode(s: String) = runCatching { URLDecoder.decode(s, "UTF-8") }.getOrDefault(s)
 
     private fun respond(c: Client, status: String, type: String, body: ByteArray, extra: String = "") = write(c) {
         it.write(
@@ -197,10 +223,19 @@ class ShareServer(val host: String, val port: Int, user: String, pass: String) {
     }
 
     companion object {
+        private val PICTURES = setOf("/stream", "/snapshot.jpg")
+        private val CHANGES = setOf("/api/control", "/api/home-camera")
+        private val PATHS = PICTURES + CHANGES + "/api/status"
         private const val MAX_CONNECTIONS = 16
         private const val WRITE_TIMEOUT_MS = 10_000L
         private const val REPEAT_AFTER_MS = 2_000L
         private const val GIVE_UP_AFTER_MS = 20_000L
         private val CRLF = "\r\n".toByteArray()
     }
+}
+
+/** Tailscale gives every device an address from 100.64.0.0 to 100.127.255.255. */
+fun isTailscale(a: InetAddress): Boolean {
+    val b = a.address
+    return b.size == 4 && b[0].toInt() == 100 && (b[1].toInt() and 0xC0) == 64
 }

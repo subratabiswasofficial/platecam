@@ -75,10 +75,6 @@ class MainActivity : ComponentActivity() {
                         onStart = ::requestStart,
                         onStop = { StreamService.stop(this) },
                         onDim = { applyDim(true) },
-                        onShare = { share ->
-                            PlateCam.setShare(enabled = share)
-                            if (share && !on) requestStart()
-                        },
                     )
                 }
             }
@@ -100,6 +96,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestStart() {
+        PlateCam.setCamera(true)
         val needed = buildList {
             if (!granted(Manifest.permission.CAMERA)) add(Manifest.permission.CAMERA)
             if (Build.VERSION.SDK_INT >= 33 && !granted(Manifest.permission.POST_NOTIFICATIONS)) add(Manifest.permission.POST_NOTIFICATIONS)

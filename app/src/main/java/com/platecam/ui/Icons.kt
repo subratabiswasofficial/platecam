@@ -28,8 +28,9 @@ object Ic {
     val Plug = icon("M9 3v5M15 3v5M6.5 8h11v3.5a5.5 5.5 0 0 1-11 0zM12 17v4")
     val Clock = icon(ring(12f, 12f, 9f), "M12 7v5l3.5 2")
     val Lock = icon("M6.5 10.5h11a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19v-7a1.5 1.5 0 0 1 1.5-1.5z", "M8 10.5V7.5a4 4 0 0 1 8 0v3")
-    val Copy = icon("M9 8h10.5v12.5H9z", "M16 8V3.5H4V16h5")
+    val Phone = icon("M8.5 2.5h7A1.5 1.5 0 0 1 17 4v16a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 20V4a1.5 1.5 0 0 1 1.5-1.5z", "M11 18.5h2")
     val Warn = icon("M12 3.5L22 20.5H2z", "M12 10v5M12 17.8v.2")
+    val Power = icon("M12 4v8M7 7.2a7.5 7.5 0 1 0 10 0")
     val Minus = icon("M5 12h14")
     val Plus = icon("M5 12h14M12 5v14")
 

@@ -9,7 +9,6 @@ import android.os.Build
 import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.updateAndGet
-import org.json.JSONObject
 
 class PlateCamApp : Application() {
     override fun onCreate() {
@@ -18,100 +17,23 @@ class PlateCamApp : Application() {
     }
 }
 
-enum class Resolution(val label: String, val width: Int, val height: Int, val wide: Boolean) {
-    SD("480p", 640, 480, false),
-    HD("720p", 1280, 720, true),
-    FHD("1080p", 1920, 1080, true),
-}
-
-enum class Orientation(val label: String) { AUTO("Auto"), R0("0°"), R90("90°"), R180("180°"), R270("270°") }
-
-enum class ThermalTier(val label: String) { NORMAL("Cool"), WARM("Warm"), HOT("Hot"), CRITICAL("Critical") }
-
-data class StreamConfig(
-    val front: Boolean = false,
-    val resolution: Resolution = Resolution.HD,
-    val fps: Int = 15,
-    val quality: Int = 70,
-    val orientation: Orientation = Orientation.AUTO,
-    val port: Int = 8080,
-    val timestamp: Boolean = true,
-    /** Lower fps / quality / resolution automatically when the phone heats up. */
-    val thermalGuard: Boolean = true,
-    /** Power the camera sensor down when nobody is watching. */
-    val standby: Boolean = true,
-    /** While the app is open and streaming, dim the screen instead of letting the phone lock itself. */
-    val keepAwake: Boolean = true,
-)
-
-/** "Share to Workbench" settings. Kept apart from [StreamConfig] so the login can't leak into the open status API. */
-class ShareConfig(val enabled: Boolean = false, val user: String = "", val pass: String = "") {
-    val hasLogin get() = isValid(user) && isValid(pass)
-
-    companion object {
-        const val MAX = 32
-        fun allowed(c: Char) = c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9'
-        fun isValid(s: String) = s.isNotEmpty() && s.length <= MAX && s.all(::allowed)
-    }
-}
-
-/** A device that is receiving video right now. */
-data class Viewer(val address: String, val since: Long, val workbench: Boolean)
-
-data class StreamStatus(
-    /** The service is up, whoever may watch. */
-    val active: Boolean = false,
-    /** The open link is being served. */
-    val running: Boolean = false,
-    val cameraActive: Boolean = false,
-    val fps: Float = 0f,
-    val width: Int = 0,
-    val height: Int = 0,
-    val clients: Int = 0,
-    val kbps: Float = 0f,
-    val startedAt: Long = 0L,
-    val torch: Boolean = false,
-    val hasFlash: Boolean = false,
-    val zoomRatio: Float = 1f,
-    val minZoom: Float = 1f,
-    val maxZoom: Float = 1f,
-    val linearZoom: Float = 0f,
-    val exposure: Int = 0,
-    val exposureMin: Int = 0,
-    val exposureMax: Int = 0,
-    val focusLocked: Boolean = false,
-    val battery: Int = -1,
-    val charging: Boolean = false,
-    val tempC: Float = 0f,
-    val thermal: ThermalTier = ThermalTier.NORMAL,
-    val effectiveFps: Int = 0,
-    val effectiveQuality: Int = 0,
-    val effectiveResolution: String = "",
-    val port: Int = 0,
-    val error: String? = null,
-    /** "Share to Workbench" is switched on and the service is running. */
-    val sharing: Boolean = false,
-    /** Address the share server is listening on right now, or null while it is not reachable. */
-    val shareHost: String? = null,
-    val sharePort: Int = 0,
-    val shareClients: Int = 0,
-    val shareProblem: String? = null,
-    val shareProblemAt: Long = 0L,
-    val wifiLost: Boolean = false,
-    /** Kept out of the open status API: viewers don't get to see each other. */
-    val viewers: List<Viewer> = emptyList(),
-) {
-    val watching get() = clients + shareClients
-}
-
 object PlateCam {
     private lateinit var prefs: SharedPreferences
     val config = MutableStateFlow(StreamConfig())
     val status = MutableStateFlow(StreamStatus())
-    /** Who may watch: Workbench with a login, and the open link without one. */
-    val share = MutableStateFlow(ShareConfig())
-    val openLink = MutableStateFlow(true)
-    /** The user wants the camera on. Outlives the process, so a kill can be told apart from Stop. */
+    /** What Workbench must know to watch and control this camera. There is always one. */
+    val login = MutableStateFlow(Login("", ""))
+    /** Workbench has connected with the current login. */
+    val linked = MutableStateFlow(false)
+    /** Workbench may also connect through Tailscale. */
+    val away = MutableStateFlow(false)
+    /** Workbench may see the ESP32 cameras at home through this phone. */
+    val sendHome = MutableStateFlow(false)
+    /** The ones it asked for. */
+    val homeCameras = MutableStateFlow(emptyList<HomeCamera>())
+    /** When Workbench turned the camera off, or 0. PlateCam keeps running, so that it can be turned on again. */
+    val offAt = MutableStateFlow(0L)
+    /** The user wants PlateCam running. Outlives the process, so a kill can be told apart from Stop. */
     val on = MutableStateFlow(false)
     /** When the phone last closed PlateCam against the user's wish, or 0. */
     val killedAt = MutableStateFlow(0L)
@@ -129,26 +51,24 @@ object PlateCam {
         config.value = StreamConfig(
             front = prefs.getBoolean("front", d.front),
             resolution = enumOr(prefs.getString("resolution", null), d.resolution),
-            fps = prefs.getInt("fps", d.fps),
+            fps = prefs.getInt("fps", d.fps).takeIf { it in StreamConfig.RATES } ?: d.fps,
             quality = prefs.getInt("quality", d.quality),
             orientation = enumOr(prefs.getString("orientation", null), d.orientation),
-            port = prefs.getInt("port", d.port),
             timestamp = prefs.getBoolean("timestamp", d.timestamp),
             thermalGuard = prefs.getBoolean("thermalGuard", d.thermalGuard),
             standby = prefs.getBoolean("standby", d.standby),
             keepAwake = prefs.getBoolean("keepAwake", d.keepAwake),
         )
-        share.value = ShareConfig(
-            enabled = prefs.getBoolean("shareEnabled", false),
-            user = prefs.getString("shareUser", null).orEmpty(),
-            pass = prefs.getString("sharePass", null).orEmpty(),
-        )
-        // Someone who only shared with a password must not find an open stream after updating.
-        openLink.value = prefs.getBoolean("openLink", !share.value.enabled)
-        // Decided once: turning sharing on later must not change it at the next launch.
-        if (!prefs.contains("openLink")) setOpenLink(openLink.value)
-        // Before 1.2 the Workbench switch was the only thing that survived a restart.
-        on.value = prefs.getBoolean("on", share.value.enabled)
+        val user = prefs.getString("shareUser", null).orEmpty()
+        val pass = prefs.getString("sharePass", null).orEmpty()
+        if (Login.isValid(user) && Login.isValid(pass)) login.value = Login(user, pass) else setLogin(Login.random())
+        linked.value = prefs.getBoolean("linked", false)
+        away.value = prefs.getBoolean("away", false)
+        sendHome.value = prefs.getBoolean("sendHome", false)
+        homeCameras.value = HomeCamera.read(prefs.getString("homeCameras", null).orEmpty())
+        offAt.value = prefs.getLong("offAt", 0L)
+        if (prefs.contains("openLink")) forgetOpenLink()
+        on.value = prefs.getBoolean("on", false)
         guideDone.value = prefs.getBoolean("guideDone", false)
         killedAt.value = prefs.getLong("killedAt", 0L)
         if (on.value) noteKill(ctx)
@@ -175,12 +95,14 @@ object PlateCam {
         if (!v) setKillSeen()
     }
 
-    fun stillAlive() = prefs.edit { putLong("aliveAt", System.currentTimeMillis()) }
-
-    fun setOpenLink(v: Boolean) {
-        openLink.value = v
-        prefs.edit { putBoolean("openLink", v) }
+    /** Turns only the camera off or on, while PlateCam keeps running. */
+    fun setCamera(on: Boolean) {
+        if (on == (offAt.value == 0L)) return
+        offAt.value = if (on) 0L else System.currentTimeMillis()
+        prefs.edit { putLong("offAt", offAt.value) }
     }
+
+    fun stillAlive() = prefs.edit { putLong("aliveAt", System.currentTimeMillis()) }
 
     fun setGuideDone() {
         guideDone.value = true
@@ -193,13 +115,46 @@ object PlateCam {
         prefs.edit { putLong("killedAt", 0L) }
     }
 
-    fun setShare(enabled: Boolean = share.value.enabled, user: String = share.value.user, pass: String = share.value.pass) {
-        share.value = ShareConfig(enabled, user, pass)
+    /** Workbench has to be connected again afterwards. */
+    fun setLogin(v: Login) {
+        login.value = v
+        linked.value = false
         prefs.edit {
-            putBoolean("shareEnabled", enabled)
-            putString("shareUser", user)
-            putString("sharePass", pass)
+            putString("shareUser", v.user)
+            putString("sharePass", v.pass)
+            putBoolean("linked", false)
         }
+    }
+
+    fun setLinked() {
+        if (linked.value) return
+        linked.value = true
+        prefs.edit { putBoolean("linked", true) }
+    }
+
+    fun setAway(v: Boolean) {
+        away.value = v
+        prefs.edit { putBoolean("away", v) }
+    }
+
+    fun setSendHome(v: Boolean) {
+        sendHome.value = v
+        prefs.edit { putBoolean("sendHome", v) }
+    }
+
+    fun setHomeCameras(v: List<HomeCamera>) {
+        homeCameras.value = v
+        prefs.edit { putString("homeCameras", HomeCamera.write(v)) }
+    }
+
+    /**
+     * Up to 1.2 there was also a stream without a password, with its own picture settings, while Workbench
+     * always got 640x480 at 20. Now there is one picture, so it starts as the one Workbench had.
+     */
+    private fun forgetOpenLink() {
+        val d = StreamConfig()
+        update { it.copy(resolution = d.resolution, fps = d.fps) }
+        prefs.edit { listOf("openLink", "port", "shareEnabled").forEach(::remove) }
     }
 
     fun update(block: (StreamConfig) -> StreamConfig) {
@@ -210,7 +165,6 @@ object PlateCam {
             putInt("fps", c.fps)
             putInt("quality", c.quality)
             putString("orientation", c.orientation.name)
-            putInt("port", c.port)
             putBoolean("timestamp", c.timestamp)
             putBoolean("thermalGuard", c.thermalGuard)
             putBoolean("standby", c.standby)
@@ -220,43 +174,4 @@ object PlateCam {
 
     private inline fun <reified T : Enum<T>> enumOr(name: String?, fallback: T): T =
         name?.let { n -> enumValues<T>().firstOrNull { it.name == n } } ?: fallback
-}
-
-fun StreamStatus.toJson(cfg: StreamConfig): JSONObject = JSONObject().apply {
-    put("running", running)
-    put("cameraActive", cameraActive)
-    put("fps", (fps * 10).toInt() / 10.0)
-    put("width", width)
-    put("height", height)
-    put("clients", clients)
-    put("kbps", kbps.toInt())
-    put("uptimeSec", if (startedAt > 0) (System.currentTimeMillis() - startedAt) / 1000 else 0)
-    put("torch", torch)
-    put("hasFlash", hasFlash)
-    put("zoom", zoomRatio.toDouble())
-    put("minZoom", minZoom.toDouble())
-    put("maxZoom", maxZoom.toDouble())
-    put("linearZoom", linearZoom.toDouble())
-    put("exposure", exposure)
-    put("exposureMin", exposureMin)
-    put("exposureMax", exposureMax)
-    put("focusLocked", focusLocked)
-    put("battery", battery)
-    put("charging", charging)
-    put("tempC", tempC.toDouble())
-    put("thermal", thermal.name.lowercase())
-    put("thermalLabel", thermal.label)
-    put("targetFps", cfg.fps)
-    put("effectiveFps", effectiveFps)
-    put("quality", cfg.quality)
-    put("effectiveQuality", effectiveQuality)
-    put("resolution", cfg.resolution.label)
-    put("effectiveResolution", effectiveResolution)
-    put("camera", if (cfg.front) "front" else "back")
-    put("orientation", cfg.orientation.name)
-    put("timestamp", cfg.timestamp)
-    put("thermalGuard", cfg.thermalGuard)
-    put("standby", cfg.standby)
-    put("device", "${Build.MANUFACTURER} ${Build.MODEL}")
-    put("error", error ?: JSONObject.NULL)
 }

@@ -9,10 +9,10 @@ import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
 /**
- * Single-slot, latest-frame-wins exchange between the encoder and its consumers.
- * Slow clients never block the camera: they simply skip to the newest frame.
+ * Hands the camera's newest picture to Workbench and this phone's own preview, and knows who wants it.
+ * Slow viewers never block the camera: they simply skip to the newest picture.
  */
-open class FrameSlot {
+object FrameHub {
     class Frame(val jpeg: ByteArray, val width: Int, val height: Int, val seq: Long, val time: Long)
 
     private val lock = ReentrantLock()
@@ -57,49 +57,30 @@ open class FrameSlot {
         latest = null
         newFrame.signalAll()
     }
-}
 
-/** PlateCam's own feed (web viewer, OctoPrint, in-app preview), plus who currently wants frames. */
-object FrameHub : FrameSlot() {
-    /** Frames for "Share to Workbench": 720p at most, about 10 fps. */
-    val share = FrameSlot()
-
-    val streamClients = AtomicInteger()
     val previewWatchers = AtomicInteger()
-    val shareClients = AtomicInteger()
     val bytesSent = AtomicLong()
-    /** Everyone receiving video, keyed by connection. */
-    val viewers = ConcurrentHashMap<Any, Viewer>()
+    /** When each open Workbench connection began. */
+    val viewers = ConcurrentHashMap<Any, Long>()
 
     @Volatile private var burstUntil = 0L
-    @Volatile private var shareBurstUntil = 0L
 
     /** Called (from any thread) when someone starts wanting frames. */
     @Volatile var demandListener: (() -> Unit)? = null
 
-    fun hasMainDemand(): Boolean =
-        streamClients.get() > 0 || previewWatchers.get() > 0 || SystemClock.elapsedRealtime() < burstUntil
+    /** Workbench is watching, or asked for a picture a moment ago. */
+    fun isWatched(): Boolean = viewers.isNotEmpty() || SystemClock.elapsedRealtime() < burstUntil
 
-    fun hasShareDemand(): Boolean =
-        shareClients.get() > 0 || SystemClock.elapsedRealtime() < shareBurstUntil
-
-    fun hasDemand(): Boolean = hasMainDemand() || hasShareDemand()
+    fun hasDemand(): Boolean = isWatched() || previewWatchers.get() > 0
 
     /** Temporary demand, e.g. a snapshot request. */
-    fun poke(ms: Long = 4000) {
+    fun poke(ms: Long = 5000) {
         burstUntil = maxOf(burstUntil, SystemClock.elapsedRealtime() + ms)
         demandListener?.invoke()
     }
 
-    fun pokeShare(ms: Long = 5000) {
-        shareBurstUntil = maxOf(shareBurstUntil, SystemClock.elapsedRealtime() + ms)
-        demandListener?.invoke()
-    }
-
-    fun clientJoined() { streamClients.incrementAndGet(); demandListener?.invoke() }
-    fun clientLeft() { streamClients.decrementAndGet() }
+    fun viewerJoined(key: Any) { viewers[key] = System.currentTimeMillis(); demandListener?.invoke() }
+    fun viewerLeft(key: Any) { viewers.remove(key) }
     fun previewStarted() { previewWatchers.incrementAndGet(); demandListener?.invoke() }
     fun previewStopped() { previewWatchers.decrementAndGet() }
-    fun shareJoined() { shareClients.incrementAndGet(); demandListener?.invoke() }
-    fun shareLeft() { shareClients.decrementAndGet() }
 }

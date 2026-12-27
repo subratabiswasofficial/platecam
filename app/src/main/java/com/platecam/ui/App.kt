@@ -47,35 +47,28 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlin.math.roundToInt
 
-enum class Screen(val tab: Int) { CAMERA(0), VIEWERS(1), LOGIN(1), SETTINGS(2), GUIDE(2) }
+enum class Screen(val tab: Int) { CAMERA(0), WORKBENCH(1), LOGIN(1), SETTINGS(2), GUIDE(2) }
 
 @Composable
 fun AppRoot(
     screen: Screen, go: (Screen) -> Unit,
-    onStart: () -> Unit, onStop: () -> Unit, onDim: () -> Unit, onShare: (Boolean) -> Unit,
+    onStart: () -> Unit, onStop: () -> Unit, onDim: () -> Unit,
 ) {
     val size = LocalWindowInfo.current.containerSize
     val wide = size.width > size.height
     val status by PlateCam.status.collectAsStateWithLifecycle()
+    val offAt by PlateCam.offAt.collectAsStateWithLifecycle()
     BackHandler(screen != Screen.CAMERA) {
-        go(when (screen) { Screen.LOGIN -> Screen.VIEWERS; Screen.GUIDE -> Screen.SETTINGS; else -> Screen.CAMERA })
+        go(when (screen) { Screen.LOGIN -> Screen.WORKBENCH; Screen.GUIDE -> Screen.SETTINGS; else -> Screen.CAMERA })
     }
     Column(Modifier.fillMaxSize().background(pal.bg)) {
         // Sideways, the live picture gets the full height and carries its own links to the other tabs.
-        val tabs = !(wide && screen == Screen.CAMERA && status.active)
+        val tabs = !(wide && screen == Screen.CAMERA && status.active && offAt == 0L)
         Box(Modifier.weight(1f).fillMaxWidth().then(if (tabs) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier)) {
             when (screen) {
                 Screen.CAMERA -> CameraScreen(wide, onStart, onStop, onDim, go)
-                Screen.VIEWERS -> ViewersScreen(onStart, onShare, go)
-                Screen.LOGIN -> LoginScreen(
-                    onSave = { user, pass ->
-                        val first = !PlateCam.share.value.hasLogin
-                        PlateCam.setShare(user = user, pass = pass)
-                        if (first) onShare(true)
-                        go(Screen.VIEWERS)
-                    },
-                    onCancel = { go(Screen.VIEWERS) },
-                )
+                Screen.WORKBENCH -> WorkbenchScreen(onStart, go)
+                Screen.LOGIN -> LoginScreen(onDone = { go(Screen.WORKBENCH) })
                 Screen.SETTINGS -> SettingsScreen(go)
                 Screen.GUIDE -> GuideScreen(onDone = { go(Screen.CAMERA) })
             }
@@ -92,7 +85,7 @@ fun AppRoot(
 private fun Tabs(screen: Screen, go: (Screen) -> Unit) = Column(Modifier.background(pal.bg).navigationBarsPadding()) {
     Hairline()
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).selectableGroup()) {
-        listOf(Triple(Screen.CAMERA, "Camera", Ic.Camera), Triple(Screen.VIEWERS, "Viewers", Ic.Eye), Triple(Screen.SETTINGS, "Settings", Ic.Sliders))
+        listOf(Triple(Screen.CAMERA, "Camera", Ic.Camera), Triple(Screen.WORKBENCH, "Workbench", Ic.Phone), Triple(Screen.SETTINGS, "Settings", Ic.Sliders))
             .forEach { (to, label, icon) -> Tab(label, icon, screen.tab == to.tab, Modifier.weight(1f)) { go(to) } }
     }
 }
@@ -118,6 +111,7 @@ private fun Tab(label: String, icon: ImageVector, chosen: Boolean, modifier: Mod
 @Composable
 fun DimScreen(onWake: () -> Unit) {
     val st by PlateCam.status.collectAsStateWithLifecycle()
+    val offAt by PlateCam.offAt.collectAsStateWithLifecycle()
     var shift by remember { mutableStateOf(IntOffset.Zero) }
     LaunchedEffect(Unit) {
         while (isActive) {
@@ -135,14 +129,17 @@ fun DimScreen(onWake: () -> Unit) {
         contentAlignment = Alignment.CenterStart,
     ) {
         Column(Modifier.offset(shift.x.dp, shift.y.dp).padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            val trouble = st.active && (st.error != null || st.shareProblem != null)
-            Text(when { !st.active -> "Off"; trouble -> "Trouble"; st.cameraActive -> "Live"; else -> "Asleep" }, style = Giant, color = if (trouble) FinderWarn else grey)
+            val trouble = st.active && (st.error != null || st.problem != null)
+            val off = !st.active || offAt > 0L
+            Text(when { off -> "Off"; trouble -> "Trouble"; st.cameraActive -> "Live"; else -> "Asleep" }, style = Giant, color = if (trouble) FinderWarn else grey)
             val plain = Large.copy(fontWeight = Body.fontWeight)
             Text(
                 when {
+                    st.active && off -> if (st.wifiLost) "No Wi-Fi" else "Ready for Workbench"
                     trouble -> "Workbench or the camera needs help"
-                    st.active && !st.cameraActive -> "Wakes when someone watches"
-                    else -> "${st.watching} watching"
+                    st.active && !st.cameraActive -> "Wakes when Workbench watches"
+                    st.watched -> "Workbench is watching"
+                    else -> "Nobody is watching"
                 },
                 style = plain, color = grey,
             )

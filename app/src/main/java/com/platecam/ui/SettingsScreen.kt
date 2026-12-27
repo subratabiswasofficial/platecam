@@ -12,14 +12,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.input.InputTransformation
-import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -28,18 +24,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.platecam.Orientation
 import com.platecam.PlateCam
 import com.platecam.Resolution
+import com.platecam.StreamConfig
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -54,10 +47,11 @@ fun SettingsScreen(go: (Screen) -> Unit) {
     Page("Settings") {
         Hairline()
         Heading("Picture")
+        Text("You can also change these from Workbench.", style = Small, color = pal.mute)
         Choice("Resolution", "${cfg.resolution.width} × ${cfg.resolution.height}", Resolution.entries, cfg.resolution, { it.label }) { r ->
             PlateCam.update { it.copy(resolution = r) }
         }
-        Choice("Frame rate", "${cfg.fps} per second", listOf(5, 10, 15, 24, 30), cfg.fps, { "$it" }) { f -> PlateCam.update { it.copy(fps = f) } }
+        Choice("Frame rate", "${cfg.fps} per second", StreamConfig.RATES, cfg.fps, { "$it" }) { f -> PlateCam.update { it.copy(fps = f) } }
         Choice(
             "Rotation", if (cfg.orientation == Orientation.AUTO) "Follows the phone" else "Always ${cfg.orientation.label}",
             Orientation.entries, cfg.orientation, { it.label },
@@ -88,7 +82,7 @@ fun SettingsScreen(go: (Screen) -> Unit) {
         Heading("Leaving it on")
         SwitchRow("Keep the screen on", "Goes dark after a minute instead of locking", cfg.keepAwake) { v -> PlateCam.update { it.copy(keepAwake = v) } }
         SwitchRow("Slow down when hot", "Fewer pictures until the phone cools", cfg.thermalGuard) { v -> PlateCam.update { it.copy(thermalGuard = v) } }
-        SwitchRow("Sleep when nobody watches", "Wakes in about a second", cfg.standby) { v -> PlateCam.update { it.copy(standby = v) } }
+        SwitchRow("Sleep when Workbench isn’t watching", "Wakes in about a second", cfg.standby) { v -> PlateCam.update { it.copy(standby = v) } }
         Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val warn = !phone.unlimited || PlateCam.fussyPhone && !guideDone
             Column(Modifier.weight(1f)) {
@@ -110,10 +104,6 @@ fun SettingsScreen(go: (Screen) -> Unit) {
         NotificationsOff(phone)
 
         Hairline()
-        Heading("Open link")
-        PortRow(cfg.port)
-
-        Hairline()
         Heading("This phone")
         val temp = phone.tempC.roundToInt()
         FactRow {
@@ -133,38 +123,6 @@ fun SettingsScreen(go: (Screen) -> Unit) {
             Modifier.padding(top = 8.dp), style = Small, color = pal.mute,
         )
     }
-}
-
-@Composable
-private fun PortRow(port: Int) {
-    val ctx = LocalContext.current
-    val focus = LocalFocusManager.current
-    val text = rememberTextFieldState(port.toString())
-    fun commit() {
-        val p = text.text.toString().toIntOrNull()
-        if (p != null && p in 1024..65535) {
-            if (p != PlateCam.config.value.port) PlateCam.update { it.copy(port = p) }
-        } else {
-            toast(ctx, "The port must be between 1024 and 65535")
-            text.setTextAndPlaceCursorAtEnd(PlateCam.config.value.port.toString())
-        }
-    }
-    var typing by remember { androidx.compose.runtime.mutableStateOf(false) }
-    // Leaving the page or tapping elsewhere saves it too, not only the keyboard's Done key.
-    DisposableEffect(Unit) { onDispose { if (typing) commit() } }
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Port", Modifier.weight(1f), style = Body, color = pal.ink)
-        Field(
-            text, "Port", Digits, KeyboardType.Number, ImeAction.Done,
-            Modifier.width(96.dp).onFocusChanged { if (typing && !it.hasFocus) commit(); typing = it.hasFocus },
-            onDone = { focus.clearFocus() },
-        )
-    }
-}
-
-private val Digits = InputTransformation {
-    val clean = asCharSequence().filter { it in '0'..'9' }.take(5)
-    if (clean.length != length) replace(0, length, clean)
 }
 
 // ------------------------------------------------------------------ keeping it alive

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Workbench, with home cameras</title>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&family=B612+Mono:wght@400;700&display=swap">
+<style>
+body{margin:0}
+a{color:#141A19}a:hover{color:#141A19}
+.pc{--bg:#FFFFFF;--field:#E9EDEC;--line:#737D7A;--hair:#D3D9D7;--ink:#141A19;--mute:#4C5654;--ok:#0A6B3B;--bad:#B3261E;--badbg:#FBE6E3;--solid:#141A19;--onsolid:#FFFFFF;width:360px;height:800px;box-sizing:border-box;position:relative;overflow:hidden;background:var(--bg);color:var(--ink);font:400 16px/1.4 'B612',Verdana,sans-serif;display:flex;flex-direction:column}
+.pc.dark{--bg:#171B1A;--field:#29302E;--line:#8B9692;--hair:#39423F;--ink:#F1F4F3;--mute:#B3BDBA;--ok:#6FD89F;--bad:#FFB4A9;--badbg:#46201B;--solid:#F1F4F3;--onsolid:#141A19}
+.pc button,.pc input{font:inherit;color:inherit;margin:0;padding:0;border:0;background:none;box-sizing:border-box}.pc button{cursor:pointer}
+.pc :focus-visible{outline:3px solid var(--line);outline-offset:2px}
+.pc h1{margin:0;font-size:28px;line-height:1.15}.pc h2{margin:0;font-size:16px}.pc p{margin:0}
+.pc .small{font-size:14px;color:var(--mute)}
+.pc .btn{min-height:52px;padding:0 16px;border-radius:6px;border:1.5px solid var(--line);font-weight:700;display:flex;align-items:center;justify-content:center;gap:10px;white-space:nowrap}
+.pc .btn.main{background:#F26100;border-color:#F26100;color:#1A0B00}.pc .btn.solid{background:var(--solid);border-color:var(--solid);color:var(--onsolid)}
+.pc .tool{height:64px;border-radius:6px;font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;width:100%}
+.pc .scroll{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;display:flex;flex-direction:column}
+.pc .choice{padding:12px 0;display:flex;flex-direction:column;gap:8px}.pc .pair{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.pc .seg{display:grid;border:1.5px solid var(--line);border-radius:6px;overflow:hidden}.pc .seg button{height:48px;text-align:center}
+.pc .line{padding:8px 0;display:flex;align-items:center;gap:12px}.pc .sw{width:60px;height:48px;flex:none;display:flex;align-items:center;justify-content:flex-end}
+.pc .head{padding:20px 0 4px;border-top:1px solid var(--hair)}
+.pc .box{display:flex;align-items:center;border:1.5px solid var(--line);border-radius:6px}.pc .box input{flex:1;min-width:0;height:49px;padding:0 12px;font-family:'B612 Mono',monospace}
+</style>
+</helmet>
+<div class="pc">
+
+
+<h1 style="padding: 48px 16px 12px; flex: none">Workbench</h1><div class="scroll" style="padding: 0 16px 20px; gap: 16px"><div style="display: flex; align-items: center; gap: 12px"><span style="color: var(--ok); display: flex"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"></path><circle cx="12" cy="12" r="2.8"></circle></svg></span><div><strong style="display: block">Workbench is watching</strong><span class="small">For 12 min</span></div></div><button type="button" class="btn " style=""><span>Show code</span></button><div><div class="line"><div style="flex: 1"><span style="display: block">Watch away from home</span><span class="small" style="display: block">Through Tailscale, with your password</span></div><button type="button" role="switch" aria-checked="true" aria-label="Watch away from home" class="sw"><span style="width: 52px; height: 30px; box-sizing: border-box; border-radius: 15px; border: 2px solid var(--ink); background: var(--ink); display: flex; align-items: center; justify-content: flex-end; padding: 0 3px"><span style="width: 20px; height: 20px; border-radius: 10px; background: var(--bg)"></span></span></button></div><div class="line"><div style="flex: 1"><span style="display: block">Send home cameras</span><span class="small" style="display: block">To Workbench while you’re away</span></div><button type="button" role="switch" aria-checked="true" aria-label="Send home cameras" class="sw"><span style="width: 52px; height: 30px; box-sizing: border-box; border-radius: 15px; border: 2px solid var(--ink); background: var(--ink); display: flex; align-items: center; justify-content: flex-end; padding: 0 3px"><span style="width: 20px; height: 20px; border-radius: 10px; background: var(--bg)"></span></span></button></div><div style="border-radius: 6px; background: var(--field); padding: 0 12px"><div style="min-height: 52px; padding: 8px 0; box-sizing: border-box; display: flex; align-items: center; gap: 12px"><strong style="flex: 1">Driveway</strong><span style="font-size: 14px; color: var(--ok)">Workbench is watching</span></div><div style="min-height: 52px; padding: 8px 0; box-sizing: border-box; display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--hair)"><strong style="flex: 1">Back Yard</strong><span style="font-size: 14px; color: var(--bad)">Can’t reach it</span></div></div></div><button type="button" class="btn " style=""><span>Change login</span></button><p class="small">Only Workbench can watch and control this camera, on this Wi-Fi and your Tailscale. A new login disconnects it until you scan again.</p></div>
+
+
+
+<nav aria-label="Main" style="height: 65px; flex: none; margin-top: auto; border-top: 1px solid var(--hair); box-sizing: border-box; padding: 0 12px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr))"><button type="button" aria-current="false" style="height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--mute); font-size: 13px; font-weight: 400; box-shadow: none"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M3 8h3l2-3h8l2 3h3v11H3z"></path><circle cx="12" cy="13" r="3.6"></circle></svg><span>Camera</span></button><button type="button" aria-current="page" style="height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--ink); font-size: 13px; font-weight: 700; box-shadow: inset 0 3px 0 var(--ink)"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><rect x="7" y="2.5" width="10" height="19" rx="2"></rect><path d="M11 18.5h2"></path></svg><span>Workbench</span></button><button type="button" aria-current="false" style="height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--mute); font-size: 13px; font-weight: 400; box-shadow: none"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"></path><circle cx="15" cy="7" r="2"></circle><circle cx="9" cy="17" r="2"></circle></svg><span>Settings</span></button></nav>
+</div>
+</x-dc>
+</body>
+</html>

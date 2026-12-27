@@ -1,15 +1,15 @@
 package com.platecam.ui
 
 import android.app.NotificationManager
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities.TRANSPORT_VPN
+import android.net.NetworkCapabilities.TRANSPORT_WIFI
 import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.BatteryManager
-import android.os.PersistableBundle
 import android.os.PowerManager
 import android.provider.Settings
 import android.text.format.DateFormat
@@ -24,9 +24,6 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import com.platecam.Endpoint
-import com.platecam.LinkKind
-import com.platecam.NetUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -35,7 +32,7 @@ import java.util.Date
 
 /** What the app itself can see of the phone, also while the camera service is off. */
 data class Phone(
-    val endpoints: List<Endpoint> = emptyList(),
+    val wifi: Boolean = false,
     /** 0 (weak) to 3 (strong). */
     val signal: Int = 0,
     val battery: Int = -1,
@@ -44,10 +41,7 @@ data class Phone(
     /** Exempt from Android's own battery limits. */
     val unlimited: Boolean = true,
     val notifications: Boolean = true,
-) {
-    val lan get() = endpoints.filter { it.kind == LinkKind.LAN }
-    val tailscale get() = endpoints.filter { it.kind == LinkKind.TAILSCALE }
-}
+)
 
 private fun readPhone(ctx: Context): Phone {
     val b = ContextCompat.registerReceiver(
@@ -60,7 +54,10 @@ private fun readPhone(ctx: Context): Phone {
         ctx.applicationContext.getSystemService(WifiManager::class.java).connectionInfo.rssi
     }.getOrDefault(-100)
     return Phone(
-        endpoints = NetUtils.endpoints(),
+        wifi = ctx.getSystemService(ConnectivityManager::class.java).run {
+            @Suppress("DEPRECATION")
+            allNetworks.any { n -> getNetworkCapabilities(n)?.run { hasTransport(TRANSPORT_WIFI) && !hasTransport(TRANSPORT_VPN) } == true }
+        },
         signal = when { rssi >= -60 -> 3; rssi >= -70 -> 2; rssi >= -80 -> 1; else -> 0 },
         battery = if (level >= 0 && scale > 0) level * 100 / scale else -1,
         charging = (b?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0,
@@ -93,23 +90,6 @@ fun openSettings(ctx: Context, action: String, forApp: Boolean = false) {
     }
     runCatching { ctx.startActivity(i) }
         .onFailure { runCatching { ctx.startActivity(Intent(Settings.ACTION_SETTINGS)) } }
-}
-
-fun openLinkInBrowser(ctx: Context, url: String) {
-    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-}
-
-/** Copies the address with its password, keeping it out of Android's clipboard preview. */
-fun copySecret(ctx: Context, url: String) {
-    val clip = ClipData.newPlainText("PlateCam address for Workbench", url)
-    clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
-    ctx.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(clip)
-    toast(ctx, "Address copied")
-}
-
-fun copy(ctx: Context, text: String) {
-    ctx.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("PlateCam address", text))
-    toast(ctx, "Copied $text")
 }
 
 fun toast(ctx: Context, text: String) = Toast.makeText(ctx, text, Toast.LENGTH_SHORT).show()

@@ -2,8 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Workbench login</title>
-<script src="./support.js"></script>
+<title>Login</title>
 </head>
 <body>
 <x-dc>
@@ -12,17 +11,32 @@
 <style>
 body{margin:0}
 a{color:#141A19}a:hover{color:#141A19}
+.pc{--bg:#FFFFFF;--field:#E9EDEC;--line:#737D7A;--hair:#D3D9D7;--ink:#141A19;--mute:#4C5654;--ok:#0A6B3B;--bad:#B3261E;--badbg:#FBE6E3;--solid:#141A19;--onsolid:#FFFFFF;width:360px;height:800px;box-sizing:border-box;position:relative;overflow:hidden;background:var(--bg);color:var(--ink);font:400 16px/1.4 'B612',Verdana,sans-serif;display:flex;flex-direction:column}
+.pc.dark{--bg:#171B1A;--field:#29302E;--line:#8B9692;--hair:#39423F;--ink:#F1F4F3;--mute:#B3BDBA;--ok:#6FD89F;--bad:#FFB4A9;--badbg:#46201B;--solid:#F1F4F3;--onsolid:#141A19}
+.pc button,.pc input{font:inherit;color:inherit;margin:0;padding:0;border:0;background:none;box-sizing:border-box}.pc button{cursor:pointer}
+.pc :focus-visible{outline:3px solid var(--line);outline-offset:2px}
+.pc h1{margin:0;font-size:28px;line-height:1.15}.pc h2{margin:0;font-size:16px}.pc p{margin:0}
+.pc .small{font-size:14px;color:var(--mute)}
+.pc .btn{min-height:52px;padding:0 16px;border-radius:6px;border:1.5px solid var(--line);font-weight:700;display:flex;align-items:center;justify-content:center;gap:10px;white-space:nowrap}
+.pc .btn.main{background:#F26100;border-color:#F26100;color:#1A0B00}.pc .btn.solid{background:var(--solid);border-color:var(--solid);color:var(--onsolid)}
+.pc .tool{height:64px;border-radius:6px;font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;width:100%}
+.pc .scroll{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;display:flex;flex-direction:column}
+.pc .choice{padding:12px 0;display:flex;flex-direction:column;gap:8px}.pc .pair{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.pc .seg{display:grid;border:1.5px solid var(--line);border-radius:6px;overflow:hidden}.pc .seg button{height:48px;text-align:center}
+.pc .line{padding:8px 0;display:flex;align-items:center;gap:12px}.pc .sw{width:60px;height:48px;flex:none;display:flex;align-items:center;justify-content:flex-end}
+.pc .head{padding:20px 0 4px;border-top:1px solid var(--hair)}
+.pc .box{display:flex;align-items:center;border:1.5px solid var(--line);border-radius:6px}.pc .box input{flex:1;min-width:0;height:49px;padding:0 12px;font-family:'B612 Mono',monospace}
 </style>
 </helmet>
-<div style="width: 360px; height: 800px; box-sizing: border-box; position: relative; overflow: hidden; background: #FFFFFF; color: #141A19; font: 400 16px/1.4 'B612', Verdana, sans-serif; display: flex; flex-direction: column">
-<h1 style="margin: 0; padding: 48px 16px 12px; font-size: 28px; line-height: 1.15">Workbench login</h1><form style="padding: 0 16px; display: flex; flex-direction: column; gap: 16px"><p style="margin: 0; color: #4C5654">Workbench uses this to open the camera. Letters and numbers only.</p><div style="display: flex; flex-direction: column; gap: 6px"><label for="user" style="font-size: 14px; font-weight: 700">Username</label><div style="display: flex; align-items: center; border: 1.5px solid #737D7A; border-radius: 6px"><input id="user" value="bench" style="flex: 1; min-width: 0; height: 49px; box-sizing: border-box; padding: 0 12px; border: 0; background: transparent; color: #141A19; font: 400 16px 'B612 Mono', monospace"></div></div><div style="display: flex; flex-direction: column; gap: 6px"><label for="pass" style="font-size: 14px; font-weight: 700">Password</label><div style="display: flex; align-items: center; border: 1.5px solid #737D7A; border-radius: 6px"><input id="pass" value="k7Rw29Qf" style="flex: 1; min-width: 0; height: 49px; box-sizing: border-box; padding: 0 12px; border: 0; background: transparent; color: #141A19; font: 400 16px 'B612 Mono', monospace"><button type="button" style="height: 49px; padding: 0 14px; border: 0; background: transparent; color: #141A19; font: 700 16px 'B612', sans-serif">Hide</button></div></div>
-<p style="margin: 0; font-size: 14px; color: #4C5654">Saving disconnects everyone watching with the old login. Copy the new address to Workbench afterwards.</p><button type="button" style="height: 52px; padding: 0 16px; border-radius: 6px; border: 1.5px solid #F26100; background: #F26100; color: #1A0B00; font: 700 16px 'B612', sans-serif; display: flex; align-items: center; justify-content: center; gap: 10px; white-space: nowrap; "><span>Save login</span></button><a href="Viewers.dc.html" style="height: 52px; padding: 0 16px; border-radius: 6px; border: 1.5px solid #737D7A; background: transparent; color: #141A19; font: 700 16px 'B612', sans-serif; display: flex; align-items: center; justify-content: center; gap: 10px; white-space: nowrap; ; box-sizing: border-box; text-decoration: none"><span>Cancel</span></a></form><nav aria-label="Main" style="height: 64px; flex: none; margin-top: auto; border-top: 1px solid #D3D9D7; padding: 0 12px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0"><a href="Main.dc.html" style="height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: #4C5654; font-size: 13px; font-weight: 400; box-shadow: none"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M3 8h3l2-3h8l2 3h3v11H3z"></path><circle cx="12" cy="13" r="3.6"></circle></svg><span>Camera</span></a><a href="Viewers.dc.html" aria-current="page" style="height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: #141A19; font-size: 13px; font-weight: 700; box-shadow: inset 0 3px 0 #141A19"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"></path><circle cx="12" cy="12" r="2.8"></circle></svg><span>Viewers</span></a><a href="Settings.dc.html" style="height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: #4C5654; font-size: 13px; font-weight: 400; box-shadow: none"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"></path><circle cx="15" cy="7" r="2"></circle><circle cx="9" cy="17" r="2"></circle></svg><span>Settings</span></a></nav>
+<div class="pc">
+
+
+
+<h1 style="padding: 48px 16px 12px">Workbench login</h1><div style="flex: 1; padding: 0 16px; display: flex; flex-direction: column; gap: 16px"><p style="color: var(--mute)">Letters and numbers only.</p><div style="display: flex; flex-direction: column; gap: 6px"><label for="user" style="font-size: 14px; font-weight: 700">Username</label><div class="box"><input id="user" autocapitalize="off" autocomplete="off"></div></div><div style="display: flex; flex-direction: column; gap: 6px"><label for="pass" style="font-size: 14px; font-weight: 700">Password</label><div class="box"><input id="pass" autocapitalize="off" autocomplete="off"></div></div><p class="small">Saving disconnects Workbench. Scan the new code to connect it again.</p><button type="button" class="btn main" style=""><span>Save login</span></button><button type="button" class="btn " style=""><span>Cancel</span></button></div>
+
+
+<nav aria-label="Main" style="height: 65px; flex: none; margin-top: auto; border-top: 1px solid var(--hair); box-sizing: border-box; padding: 0 12px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr))"><button type="button" aria-current="false" style="height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--mute); font-size: 13px; font-weight: 400; box-shadow: none"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M3 8h3l2-3h8l2 3h3v11H3z"></path><circle cx="12" cy="13" r="3.6"></circle></svg><span>Camera</span></button><button type="button" aria-current="page" style="height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--ink); font-size: 13px; font-weight: 700; box-shadow: inset 0 3px 0 var(--ink)"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><rect x="7" y="2.5" width="10" height="19" rx="2"></rect><path d="M11 18.5h2"></path></svg><span>Workbench</span></button><button type="button" aria-current="false" style="height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--mute); font-size: 13px; font-weight: 400; box-shadow: none"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"></path><circle cx="15" cy="7" r="2"></circle><circle cx="9" cy="17" r="2"></circle></svg><span>Settings</span></button></nav>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":360,"height":800}}'>
-class Component extends DCLogic {
-renderVals() { return {}; }
-}
-</script>
 </body>
 </html>

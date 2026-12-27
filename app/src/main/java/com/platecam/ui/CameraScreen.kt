@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -90,7 +91,12 @@ private enum class Tool(val label: String) { ZOOM("Zoom"), BRIGHT("Brightness"),
 @Composable
 fun CameraScreen(wide: Boolean, onStart: () -> Unit, onStop: () -> Unit, onDim: () -> Unit, go: (Screen) -> Unit) {
     val st by PlateCam.status.collectAsStateWithLifecycle()
-    if (st.active) Live(st, wide, onStop, onDim, go) else Off(st, wide, onStart, go)
+    val offAt by PlateCam.offAt.collectAsStateWithLifecycle()
+    when {
+        !st.active -> Off(st, wide, onStart, go)
+        offAt > 0L -> TurnedOff(st, offAt, wide, onStart, onStop, onDim)
+        else -> Live(st, wide, onStop, onDim, go)
+    }
 }
 
 // ------------------------------------------------------------------ off
@@ -98,9 +104,8 @@ fun CameraScreen(wide: Boolean, onStart: () -> Unit, onStop: () -> Unit, onDim: 
 @Composable
 private fun Off(st: StreamStatus, wide: Boolean, onStart: () -> Unit, go: (Screen) -> Unit) {
     val phone by rememberPhone()
-    val share by PlateCam.share.collectAsStateWithLifecycle()
-    val openLink by PlateCam.openLink.collectAsStateWithLifecycle()
     val guideDone by PlateCam.guideDone.collectAsStateWithLifecycle()
+    val away by PlateCam.away.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
 
     val checks: @Composable ColumnScope.() -> Unit = {
@@ -109,7 +114,7 @@ private fun Off(st: StreamStatus, wide: Boolean, onStart: () -> Unit, go: (Scree
             "Stand the phone where it can see the whole plate, then start.",
             Modifier.padding(top = 12.dp, bottom = 32.dp), style = Body, color = FinderMute,
         )
-        if (phone.lan.isEmpty()) {
+        if (!phone.wifi) {
             Check(Ic.Wifi, "No Wi-Fi", "Connect this phone first", warn = true) { openSettings(ctx, Settings.ACTION_WIFI_SETTINGS) }
         } else {
             Check(Ic.Wifi, "Wi-Fi connected", listOf("Weak signal", "Fair signal", "Good signal", "Strong signal")[phone.signal], warn = phone.signal == 0)
@@ -129,26 +134,52 @@ private fun Off(st: StreamStatus, wide: Boolean, onStart: () -> Unit, go: (Scree
     val start: @Composable ColumnScope.() -> Unit = {
         st.error?.let { Text(it, style = Small, color = pal.bad) }
         Btn("Start camera", Kind.MAIN, Modifier.fillMaxWidth(), Ic.Play, onClick = onStart)
-        val (who, how) = when {
-            share.enabled && openLink -> "Workbench and others can watch" to "The open link has no password"
-            share.enabled -> "Workbench can watch" to "Only with your password"
-            openLink -> "Anyone on your Wi-Fi can watch" to "The open link has no password"
-            else -> "Nobody can watch yet" to "Choose who can"
-        }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            val private = share.enabled && !openLink
-            Icon(if (private) Ic.Lock else Ic.Eye, null, Modifier.size(24.dp), tint = if (private) pal.ok else pal.mute)
-            Column(Modifier.weight(1f)) {
-                Text(who, style = Strong, color = pal.ink)
-                Text(how, style = Small, color = pal.mute)
+            Icon(Ic.Lock, null, Modifier.size(24.dp), tint = pal.ok)
+            Column {
+                Text("Only Workbench can watch", style = Strong, color = pal.ink)
+                Text(if (away) "On your Wi-Fi or Tailscale, with your password" else "On this Wi-Fi, with your password", style = Small, color = pal.mute)
             }
-            Box(
-                Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { go(Screen.VIEWERS) }.padding(horizontal = 4.dp),
-                contentAlignment = Alignment.Center,
-            ) { Text("Change", style = Strong.copy(textDecoration = TextDecoration.Underline), color = pal.ink) }
         }
     }
 
+    OffPage(wide, checks, start)
+}
+
+/** Workbench turned the camera off. PlateCam still runs, so either phone can turn it on again. */
+@Composable
+private fun TurnedOff(st: StreamStatus, offAt: Long, wide: Boolean, onStart: () -> Unit, onStop: () -> Unit, onDim: () -> Unit) {
+    val ctx = LocalContext.current
+    var asking by rememberSaveable { mutableStateOf(false) }
+    OffPage(wide, checks = {
+        Text("Camera is off", Modifier.semantics { heading() }, style = Title, color = Color.White)
+        Text(
+            "Turned off from Workbench at ${clock(ctx, offAt)}. Turn it on here, or from your iPhone.",
+            Modifier.padding(top = 12.dp, bottom = 32.dp), style = Body, color = FinderMute,
+        )
+        if (st.wifiLost) Check(Ic.Wifi, "No Wi-Fi", "Workbench can’t reach this phone", warn = true) { openSettings(ctx, Settings.ACTION_WIFI_SETTINGS) }
+        else Check(Ic.Wifi, "Ready for Workbench", if (st.awayHost != null) "On Wi-Fi and Tailscale" else "On this Wi-Fi")
+    }, start = {
+        if (asking) {
+            Text("Stop PlateCam?", Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite }, style = Large, color = pal.ink)
+            Text(
+                "Workbench can’t turn the camera on after that" + (if (st.homeCameras.isNotEmpty()) ", or show your home cameras when you’re away" else "") + ". Only this phone can start it again.",
+                style = Body, color = pal.ink,
+            )
+            Btn("Keep it ready", Kind.SOLID, Modifier.fillMaxWidth()) { asking = false }
+            Btn("Stop anyway", Kind.OUTLINE, Modifier.fillMaxWidth(), Ic.Stop, onClick = onStop)
+        } else {
+            Btn("Turn on camera", Kind.MAIN, Modifier.fillMaxWidth(), Ic.Play, onClick = onStart)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Btn("Dim screen", Kind.SOLID, Modifier.weight(1f), Ic.Moon, onClick = onDim)
+                Btn("Stop", Kind.OUTLINE, icon = Ic.Stop) { asking = true }
+            }
+        }
+    })
+}
+
+@Composable
+private fun OffPage(wide: Boolean, checks: @Composable ColumnScope.() -> Unit, start: @Composable ColumnScope.() -> Unit) {
     if (wide) {
         Row(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxHeight().background(Finder)) {
@@ -203,8 +234,8 @@ private fun Live(st: StreamStatus, wide: Boolean, onStop: () -> Unit, onDim: () 
     var tool by rememberSaveable { mutableStateOf(Tool.ZOOM) }
     var asking by remember { mutableStateOf(false) }
     val problem = rememberProblem(st, go)
-    val broken = st.error != null || st.shareProblem != null
-    val stop = { if (st.watching > 0) asking = true else onStop() }
+    val broken = st.error != null || st.problem != null
+    val stop = { if (st.watched) asking = true else onStop() }
 
     val panel: (@Composable ColumnScope.() -> Unit)? = when {
         asking -> { { StopCheck(st, onKeep = { asking = false }, onStop = { asking = false; onStop() }) } }
@@ -281,7 +312,7 @@ private fun rememberLiveFrame(): State<ImageBitmap?> {
     return frame
 }
 
-/** The whole picture, never cropped: what you see is what viewers get. */
+/** The whole picture, never cropped: what you see is what Workbench gets. */
 @Composable
 private fun BoxScope.Finder(st: StreamStatus, img: ImageBitmap?, problem: Boolean) {
     val scope = rememberCoroutineScope()
@@ -316,13 +347,13 @@ private fun BoxScope.Finder(st: StreamStatus, img: ImageBitmap?, problem: Boolea
                 if (problem) Icon(Ic.Warn, null, Modifier.size(18.dp), tint = Color.White)
                 else Box(Modifier.size(10.dp).clip(CircleShape).background(if (st.cameraActive) LiveDot else FinderMute))
                 Text(
-                    when { problem -> "Not sharing"; st.cameraActive -> "Live"; else -> "Asleep" },
+                    when { st.wifiLost -> "No Wi-Fi"; problem -> "No picture"; st.cameraActive -> "Live"; else -> "Asleep" },
                     style = Small.copy(fontWeight = Strong.fontWeight), color = Color.White,
                 )
             }
-            if (!problem) Chip {
+            if (!problem && st.watched) Chip {
                 Icon(Ic.Eye, null, Modifier.size(18.dp), tint = Color.White)
-                Text("${st.watching} watching", style = Small.copy(fontWeight = Strong.fontWeight), color = Color.White)
+                Text("Workbench", style = Small.copy(fontWeight = Strong.fontWeight), color = Color.White)
             }
         }
         if (st.thermal != ThermalTier.NORMAL) {
@@ -410,18 +441,16 @@ private fun ToolPanel(st: StreamStatus, tool: Tool) {
                     enabled = st.cameraActive, number = { signed(it.roundToInt()) }, onChange = { svc?.setExposure(it.roundToInt()) },
                 ) else Hint("This camera can’t change brightness.")
             Tool.FOCUS ->
-                if (st.focusLocked) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Locked where you tapped.", Modifier.weight(1f), style = Small, color = pal.mute)
-                    Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { svc?.focusAuto() }, contentAlignment = Alignment.Center) {
-                        Text("Back to auto", style = Strong.copy(textDecoration = TextDecoration.Underline), color = pal.ink)
-                    }
-                } else Hint("Tap the print in the picture to lock focus on it.")
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Hint(if (st.focusLocked) "Where you tapped" else "Tap the picture to focus there", Modifier.weight(1f))
+                    if (st.focusLocked) Btn("Auto focus", Kind.OUTLINE) { svc?.focusAuto() }
+                }
         }
     }
 }
 
 @Composable
-private fun Hint(text: String) = Text(text, Modifier.fillMaxWidth(), style = Small, color = pal.mute)
+private fun Hint(text: String, modifier: Modifier = Modifier.fillMaxWidth()) = Text(text, modifier, style = Small, color = pal.mute)
 
 /** The same tools in a narrow column, for a phone standing on its side. */
 @Composable
@@ -449,8 +478,9 @@ private fun SidePanel(st: StreamStatus, tool: Tool, onTool: (Tool) -> Unit, onSt
         SideBtn("Lamp", st.torch, on && st.hasFlash) { svc?.setTorch(!st.torch) }
         SideBtn("Flip", enabled = on, onClick = ::flip)
     }
-    Pair {
-        SideLink("Viewers") { go(Screen.VIEWERS) }
+    // One line when both fit, two with large text.
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        SideLink("Workbench") { go(Screen.WORKBENCH) }
         SideLink("Settings") { go(Screen.SETTINGS) }
     }
     Pair {
@@ -478,24 +508,23 @@ private fun androidx.compose.foundation.layout.RowScope.SideBtn(label: String, l
 ) { Text(label, style = Small, color = if (lit) pal.onSolid else pal.ink) }
 
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.SideLink(label: String, onClick: () -> Unit) = Box(
-    Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center,
+private fun SideLink(label: String, onClick: () -> Unit) = Box(
+    Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 2.dp), contentAlignment = Alignment.Center,
 ) { Text(label, style = Tiny.copy(textDecoration = TextDecoration.Underline), color = pal.ink) }
 
 // ------------------------------------------------------------------ panels that replace the tools
 
 @Composable
 private fun ColumnScope.StopCheck(st: StreamStatus, onKeep: () -> Unit, onStop: () -> Unit) {
-    Text("Someone is watching", Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite }, style = Large, color = pal.ink)
     Text(
-        if (st.watching == 0) "They have just left."
-        else "Stopping ends the video for " + when {
-            st.clients == 0 -> "Workbench."
-            st.watching == 1 -> "one device."
-            else -> "${st.watching} devices."
-        },
-        style = Body, color = pal.ink,
+        if (st.watched) "Workbench is watching" else "Workbench has stopped watching",
+        Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite }, style = Large, color = pal.ink,
     )
+    Text(when {
+        st.homeCameras.isNotEmpty() -> "Stopping ends its video, and your home cameras when you’re away. Only this phone can start it again."
+        st.watched -> "Stopping ends its video. Only this phone can start the camera again."
+        else -> "Only this phone can start the camera again."
+    }, style = Body, color = pal.ink)
     Spacer(Modifier.height(4.dp))
     Btn("Keep streaming", Kind.SOLID, Modifier.fillMaxWidth(), onClick = onKeep)
     Btn("Stop anyway", Kind.OUTLINE, Modifier.fillMaxWidth(), Ic.Stop, onClick = onStop)
@@ -508,20 +537,18 @@ private fun rememberProblem(st: StreamStatus, go: (Screen) -> Unit): Problem? {
     val ctx = LocalContext.current
     val killedAt by PlateCam.killedAt.collectAsStateWithLifecycle()
     val err = st.error
-    val share = st.shareProblem
+    val lost = st.problem
     return when {
-        err != null && err.startsWith("Port") ->
-            Problem("The open link isn’t working", err, "Change port", { go(Screen.SETTINGS) })
         err != null ->
             Problem("The camera didn’t start", err, "Try again", { StreamService.instance?.retryCamera() })
-        share != null && st.wifiLost ->
+        lost != null && st.wifiLost ->
             Problem(
                 "Workbench lost the picture",
-                "The Wi-Fi dropped at ${clock(ctx, st.shareProblemAt)}. Sharing restarts by itself when it’s back.",
+                "The Wi-Fi dropped at ${clock(ctx, st.problemAt)}. The video comes back by itself when it’s on again.",
                 "Open Wi-Fi settings", { openSettings(ctx, Settings.ACTION_WIFI_SETTINGS) },
             )
-        share != null ->
-            Problem("Workbench lost the picture", "$share PlateCam keeps trying.", "Try again", { StreamService.instance?.retryCamera() })
+        lost != null ->
+            Problem("Workbench lost the picture", "$lost PlateCam keeps trying.", "Try again", { StreamService.instance?.retryCamera() })
         killedAt > 0L ->
             Problem(
                 "${brand()} closed PlateCam",

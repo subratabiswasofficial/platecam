@@ -11,8 +11,8 @@ android {
         applicationId = "com.platecam"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 7
+        versionName = "1.5.1"
     }
 
     buildTypes {
@@ -32,6 +32,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true // the version, for Workbench
     }
 }
 

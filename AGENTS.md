@@ -24,43 +24,60 @@ gradlew :app:assembleRelease
 
 | File | Role |
 | --- | --- |
-| `PlateCam.kt` | App-wide state as `StateFlow`s, saved in preferences: `config`, `share`, `openLink`, `on`, `status` |
-| `StreamService.kt` | The foreground service. Owns the camera, both servers, the heat governor and a one-second `tick()` that publishes `status` |
+| `PlateCam.kt` | App-wide state as `StateFlow`s, saved in preferences: `config`, `login`, `linked`, `away`, `sendHome`, `homeCameras`, `offAt`, `on`, `status` |
+| `State.kt` | The kinds of state: `StreamConfig`, `Login`, `StreamStatus` and their choices |
+| `StreamService.kt` | The foreground service. Owns the camera, the server, the heat governor and a one-second `tick()` that publishes `status` |
 | `YuvJpegEncoder.kt` | Camera YUV to upright JPEG, with no bitmaps and reused buffers |
-| `FrameHub.kt` | Latest-frame-wins hand-over from encoder to viewers, and the count of who wants frames |
-| `MjpegServer.kt` | The **open link**: web viewer, stream, snapshot, status and control, with no password |
-| `ShareServer.kt`, `DigestAuth.kt` | **Share to Workbench**: stream and snapshot behind HTTP Digest login |
-| `WifiAddress.kt`, `NetUtils.kt` | This phone's Wi-Fi address; all addresses, including Tailscale |
-| `ShareAlerts.kt` | Alerts, the `Watchdog` alarm, and the receiver for reboots, updates and kills |
+| `Pace.kt` | Which frames to take, so the speed is right whatever the sensor does |
+| `FrameHub.kt` | Latest-frame-wins hand-over from encoder to viewers, and who wants frames |
+| `WorkbenchServer.kt`, `DigestAuth.kt` | The only server: stream, snapshot, status and control, all behind HTTP Digest login |
+| `Remote.kt` | What Workbench can change and what the status tells it |
+| `HomeCameras.kt` | Passes ESP32 home cameras on to Workbench: one port each on the Tailscale address, bytes untouched |
+| `HomeNetwork.kt` | The home Wi-Fi: finds `.local` names and connects from the Wi-Fi address. Don't bind to the `Network`: Tailscale forbids it (EPERM) |
+| `Qr.kt` | Draws the code that Workbench scans: `platecam://user:password@address:port` |
+| `OwnAddress.kt` | This phone's own address on Wi-Fi, and on Tailscale |
+| `Alerts.kt` | Alerts, the `Watchdog` alarm, and the receiver for reboots, updates and kills |
 | `MainActivity.kt` | Permissions, keeping the screen on, dimming |
-| `ui/` | `App.kt` (tabs, dim screen), `CameraScreen.kt`, `ViewersScreen.kt`, `SettingsScreen.kt`, `Components.kt`, `Theme.kt`, `Icons.kt`, `Phone.kt` (battery, Wi-Fi, clipboard) |
+| `ui/` | `App.kt` (tabs, dim screen), `CameraScreen.kt`, `WorkbenchScreen.kt` (code, login), `SettingsScreen.kt`, `Components.kt`, `Theme.kt`, `Icons.kt`, `Phone.kt` (battery, Wi-Fi) |
 
-`app/src/main/assets/index.html` is the web viewer.
-
-How a picture travels: CameraX `ImageAnalysis` -> `StreamService.analyze` -> `YuvJpegEncoder` -> `FrameHub` -> servers and
-the preview. The preview shows the same JPEGs that viewers get, on purpose.
+How a picture travels: CameraX `ImageAnalysis` -> `StreamService.analyze` -> `YuvJpegEncoder` -> `FrameHub` -> server and
+the preview. The preview shows the same JPEGs that Workbench gets, on purpose.
 
 ## Rules to keep
 
 **Privacy**
-- `ShareServer` listens on the phone's Wi-Fi address only. Never bind it to all interfaces, and add no cloud relay or port forwarding.
-- Both of its paths answer 401 without a valid Digest login. Usernames and passwords are letters and numbers only.
-- `/api/status` needs no password. Never put the login, the share address or the list of viewers in it. That is why
-  `ShareConfig` is separate from `StreamConfig`.
-- Don't log the login. Copy the full address only with `copySecret`, which hides it from Android's clipboard preview.
+- The Workbench iPhone app is the only client. Add no stream, page or address that works without the login.
+- `WorkbenchServer` listens on one address and answers only peers from that network. There is one for the phone's Wi-Fi address and,
+  only if the user turned on "Watch away from home", one for its Tailscale address (100.64.0.0/10 on a VPN). Both close without Wi-Fi.
+  Never bind to all interfaces, and add no cloud relay, router port forwarding or other VPN.
+- `HomeCameras` is the one thing that reaches further than this phone. Keep it narrow: only while the user has "Send home cameras" on,
+  only on the Tailscale address (ports 8101 to 8119), only for cameras Workbench asked for behind the login, only on the home
+  network, and only if what answers there asks for the ESP32 program's own login (`REALM`). The ESP32 checks its password itself.
+  This phone must never ask for it, see it or store it, and must not change what passes through.
+- Every path answers 401 without a valid Digest login. Usernames and passwords are letters and numbers only.
+- Never put the login or who is watching in `/api/status`. That is why `Login` is separate from `StreamConfig`.
+- Don't log the login, and don't log the text of the code: it contains the password.
 
-**Workbench feed** (another app depends on it)
-- `multipart/x-mixed-replace; boundary=frame`, with `Content-Type` and `Content-Length` before each JPEG.
-- 1280x720 or smaller, about 10 pictures a second, never more than 5 seconds without one, upright pixels, no embedded thumbnail.
-- Port: the first free one from 8080, always skipping the open link's own port. So it is normally 8081.
-- At least two viewers at once. Slow viewers skip frames; they never hold up the camera.
+**What Workbench depends on** (changing any of this breaks the iPhone app)
+- `/stream` is `multipart/x-mixed-replace; boundary=frame`, with `Content-Type` and `Content-Length` before each JPEG.
+  Upright pixels, no embedded thumbnail, never more than 5 seconds without a picture.
+- The names and values in `Remote.kt`, and the shape of the code's text. Adding a field is safe; renaming one isn't.
+- `power` in the status and in `/api/control`: 0 lets go of the camera while PlateCam and its server keep running, 1 takes it again.
+  Meanwhile `/stream` and `/snapshot.jpg` answer 503 at once.
+- `/api/home-camera` answers `state`: `ready` (with `port`), `off`, `home`, `unreachable`, `refused` or `removed`.
+- Changes need POST. Values PlateCam doesn't understand are ignored.
+- Port: the first free one from 8081.
+- At least two connections at once: Workbench opens a new one before it lets go of the old. Slow ones skip frames; they never hold up the camera.
+- Settings are changed from both phones, so the screens here must follow `config` and never keep a copy.
 
 **Running for days**
 - No allocations per frame in the encoder, and no work for frames nobody wants.
-- The camera closes when nobody watches (45 s for the open link, 10 s for sharing alone) and reopens on demand.
+- The camera closes when nobody watches (after 10 s) and reopens on demand.
 - The camera must stay a `camera` foreground service. Android doesn't let an app reopen the camera from the background
   after a kill or reboot, so PlateCam alerts the user instead. Don't try to restart it silently.
-- `PlateCam.on` means "the user wants the camera on" and outlives the process. That is how a kill is told apart from Stop.
+- `PlateCam.offAt` means Workbench turned only the camera off. The service stays, because it couldn't come back by itself. Nothing
+  may open the camera or raise a camera alert until it's 0 again.
+- `PlateCam.on` means "the user wants PlateCam running" and outlives the process. That is how a kill is told apart from Stop.
 - Keep `targetSdk` at 36 or lower unless you also add the `ACCESS_LOCAL_NETWORK` permission that 37 needs.
 
 **Screens**
@@ -88,10 +105,12 @@ an alert after a kill. Still to test: whether those settings, or being on a char
 ## Check before you finish
 
 1. The release build works, not only debug: it is minified.
-2. The open link's `/stream` and `/snapshot.jpg` work, and the Workbench feed gives 401 without a login and 200 with one.
-3. **Stop** closes both ports and frees the camera (`adb shell dumpsys media.camera`).
-4. Changed screens look right in light, dark, sideways and at font scale 1.5.
-5. The README still matches the app.
+2. `/stream`, `/snapshot.jpg` and `/api/status` give 401 without a login and 200 with one, and `/api/control` changes the camera.
+3. With "Watch away from home" on, the same holds at the Tailscale address; off, that address refuses connections.
+   With "Send home cameras" on, an ESP32 camera shows in Workbench away from home; off, its port is closed.
+4. **Stop** closes the port and frees the camera (`adb shell dumpsys media.camera`).
+5. Changed screens look right in light, dark, sideways and at font scale 1.5.
+6. The README still matches the app.
 
 `node design-review/review.mjs <screens folder> <report folder>` checks the HTML designs for size, contrast and missing
 features. It needs Edge or Chrome, and it doesn't check the app itself.

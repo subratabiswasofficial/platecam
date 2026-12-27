@@ -2,8 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Dimmed for the night</title>
-<script src="./support.js"></script>
+<title>Dim</title>
 </head>
 <body>
 <x-dc>
@@ -12,16 +11,32 @@
 <style>
 body{margin:0}
 a{color:#141A19}a:hover{color:#141A19}
+.pc{--bg:#FFFFFF;--field:#E9EDEC;--line:#737D7A;--hair:#D3D9D7;--ink:#141A19;--mute:#4C5654;--ok:#0A6B3B;--bad:#B3261E;--badbg:#FBE6E3;--solid:#141A19;--onsolid:#FFFFFF;width:360px;height:800px;box-sizing:border-box;position:relative;overflow:hidden;background:var(--bg);color:var(--ink);font:400 16px/1.4 'B612',Verdana,sans-serif;display:flex;flex-direction:column}
+.pc.dark{--bg:#171B1A;--field:#29302E;--line:#8B9692;--hair:#39423F;--ink:#F1F4F3;--mute:#B3BDBA;--ok:#6FD89F;--bad:#FFB4A9;--badbg:#46201B;--solid:#F1F4F3;--onsolid:#141A19}
+.pc button,.pc input{font:inherit;color:inherit;margin:0;padding:0;border:0;background:none;box-sizing:border-box}.pc button{cursor:pointer}
+.pc :focus-visible{outline:3px solid var(--line);outline-offset:2px}
+.pc h1{margin:0;font-size:28px;line-height:1.15}.pc h2{margin:0;font-size:16px}.pc p{margin:0}
+.pc .small{font-size:14px;color:var(--mute)}
+.pc .btn{min-height:52px;padding:0 16px;border-radius:6px;border:1.5px solid var(--line);font-weight:700;display:flex;align-items:center;justify-content:center;gap:10px;white-space:nowrap}
+.pc .btn.main{background:#F26100;border-color:#F26100;color:#1A0B00}.pc .btn.solid{background:var(--solid);border-color:var(--solid);color:var(--onsolid)}
+.pc .tool{height:64px;border-radius:6px;font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;width:100%}
+.pc .scroll{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;display:flex;flex-direction:column}
+.pc .choice{padding:12px 0;display:flex;flex-direction:column;gap:8px}.pc .pair{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.pc .seg{display:grid;border:1.5px solid var(--line);border-radius:6px;overflow:hidden}.pc .seg button{height:48px;text-align:center}
+.pc .line{padding:8px 0;display:flex;align-items:center;gap:12px}.pc .sw{width:60px;height:48px;flex:none;display:flex;align-items:center;justify-content:flex-end}
+.pc .head{padding:20px 0 4px;border-top:1px solid var(--hair)}
+.pc .box{display:flex;align-items:center;border:1.5px solid var(--line);border-radius:6px}.pc .box input{flex:1;min-width:0;height:49px;padding:0 12px;font-family:'B612 Mono',monospace}
 </style>
 </helmet>
-<div style="width: 360px; height: 800px; box-sizing: border-box; position: relative; overflow: hidden; background: #000000; color: #9AA3A0; font: 400 16px/1.4 'B612', Verdana, sans-serif; display: flex; flex-direction: column">
-<a href="Main.dc.html" style="flex: 1; padding: 0 24px; display: flex; flex-direction: column; justify-content: center; gap: 8px; text-decoration: none; color: #9AA3A0"><span style="font-size: 72px; line-height: 1.4; font-weight: 700">Live</span><span style="font-size: 20px">1 watching</span><span style="font-size: 20px">31°, charging</span><span style="margin-top: 40px; font-size: 16px">Double-tap to wake</span></a>
+<div class="pc">
+
+
+
+
+
+<button type="button" style="flex: 1; padding: 0 24px; background: #000000; color: #9AA3A0; text-align: left; display: flex; flex-direction: column; justify-content: center; gap: 8px"><span style="font-size: 72px; line-height: 1.4; font-weight: 700">Live</span><span style="font-size: 20px">Workbench is watching</span><span style="font-size: 20px">31°, charging</span><span style="margin-top: 40px">Double-tap to wake</span></button>
+
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":360,"height":800}}'>
-class Component extends DCLogic {
-renderVals() { return {}; }
-}
-</script>
 </body>
 </html>

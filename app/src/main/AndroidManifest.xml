@@ -16,6 +16,9 @@
     <!-- Raising targetSdk to 37 will also need ACCESS_LOCAL_NETWORK, requested at runtime.
          Up to 36 Android grants it with INTERNET and advises against declaring it. -->
 
+    <!-- To see whether Tailscale is installed, and open it. -->
+    <queries><package android:name="com.tailscale.ipn" /></queries>
+
     <application
         android:name=".PlateCamApp"
         android:allowBackup="false"

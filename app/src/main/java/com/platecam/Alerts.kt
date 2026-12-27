@@ -11,13 +11,13 @@ import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 
 /** Tells the user, with sound, that the video stopped without them turning it off. */
-object ShareAlerts {
+object Alerts {
     private const val CHANNEL = "share_alerts"
     private const val ID = 43
 
     /** PlateCam itself is gone. "Start again" works from the notification: a tap there lets Android reopen the camera. */
     fun stopped(ctx: Context, why: String = "The phone closed PlateCam.") = show(
-        ctx, if (PlateCam.share.value.enabled) "Sharing to Workbench stopped" else "PlateCam stopped",
+        ctx, "PlateCam stopped",
         "$why Tap to start it again.", restart = true,
     )
 
@@ -25,7 +25,7 @@ object ShareAlerts {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL, "Video stopped", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Alerts you when nobody can watch any more"
+                description = "Alerts you when Workbench gets no picture any more"
             }
         )
         nm.notify(
@@ -84,9 +84,9 @@ class RestartReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         if (!PlateCam.on.value || StreamService.instance != null) return
         when (intent.action) {
-            Intent.ACTION_BOOT_COMPLETED -> ShareAlerts.stopped(ctx, "The phone restarted.")
-            Intent.ACTION_MY_PACKAGE_REPLACED -> ShareAlerts.stopped(ctx, "PlateCam was updated.")
-            Watchdog.ACTION -> ShareAlerts.stopped(ctx)
+            Intent.ACTION_BOOT_COMPLETED -> Alerts.stopped(ctx, "The phone restarted.")
+            Intent.ACTION_MY_PACKAGE_REPLACED -> Alerts.stopped(ctx, "PlateCam was updated.")
+            Watchdog.ACTION -> Alerts.stopped(ctx)
         }
     }
 }

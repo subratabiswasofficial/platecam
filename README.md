@@ -19,7 +19,8 @@ Nothing else can watch: everything needs a login, and it works on your own Wi-Fi
 6. **Leave PlateCam open and don't press the power button.** After a minute it turns the screen black by
    itself. Double-tap to wake it.
 
-Coming from version 1.2? The login stays the same, so Workbench keeps working. The stream without a password
+**Coming from version 1.2?** Uninstall it first: this download has a new signature, so Android won't install it over the old one.
+That deletes the old settings and login, so scan the code in Workbench again. The stream without a password
 and the web page are gone. The picture starts at 640 x 480, 20 per second.
 
 ## Watch away from home

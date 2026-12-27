@@ -1,6 +1,8 @@
 package com.platecam
 
 import android.app.Application
+import android.app.ActivityManager
+import android.app.ApplicationExitInfo
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
@@ -38,9 +40,28 @@ data class StreamConfig(
     val thermalGuard: Boolean = true,
     /** Power the camera sensor down when nobody is watching. */
     val standby: Boolean = true,
+    /** While the app is open and streaming, dim the screen instead of letting the phone lock itself. */
+    val keepAwake: Boolean = true,
 )
 
+/** "Share to Workbench" settings. Kept apart from [StreamConfig] so the login can't leak into the open status API. */
+class ShareConfig(val enabled: Boolean = false, val user: String = "", val pass: String = "") {
+    val hasLogin get() = isValid(user) && isValid(pass)
+
+    companion object {
+        const val MAX = 32
+        fun allowed(c: Char) = c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9'
+        fun isValid(s: String) = s.isNotEmpty() && s.length <= MAX && s.all(::allowed)
+    }
+}
+
+/** A device that is receiving video right now. */
+data class Viewer(val address: String, val since: Long, val workbench: Boolean)
+
 data class StreamStatus(
+    /** The service is up, whoever may watch. */
+    val active: Boolean = false,
+    /** The open link is being served. */
     val running: Boolean = false,
     val cameraActive: Boolean = false,
     val fps: Float = 0f,
@@ -68,12 +89,39 @@ data class StreamStatus(
     val effectiveResolution: String = "",
     val port: Int = 0,
     val error: String? = null,
-)
+    /** "Share to Workbench" is switched on and the service is running. */
+    val sharing: Boolean = false,
+    /** Address the share server is listening on right now, or null while it is not reachable. */
+    val shareHost: String? = null,
+    val sharePort: Int = 0,
+    val shareClients: Int = 0,
+    val shareProblem: String? = null,
+    val shareProblemAt: Long = 0L,
+    val wifiLost: Boolean = false,
+    /** Kept out of the open status API: viewers don't get to see each other. */
+    val viewers: List<Viewer> = emptyList(),
+) {
+    val watching get() = clients + shareClients
+}
 
 object PlateCam {
     private lateinit var prefs: SharedPreferences
     val config = MutableStateFlow(StreamConfig())
     val status = MutableStateFlow(StreamStatus())
+    /** Who may watch: Workbench with a login, and the open link without one. */
+    val share = MutableStateFlow(ShareConfig())
+    val openLink = MutableStateFlow(true)
+    /** The user wants the camera on. Outlives the process, so a kill can be told apart from Stop. */
+    val on = MutableStateFlow(false)
+    /** When the phone last closed PlateCam against the user's wish, or 0. */
+    val killedAt = MutableStateFlow(0L)
+    /** The user has been through the steps that stop this phone from closing the app. */
+    val guideDone = MutableStateFlow(false)
+
+    /** Brands known to close even foreground services some minutes after the screen goes off. */
+    val fussyPhone: Boolean = Build.MANUFACTURER.lowercase() in
+        setOf("oneplus", "oppo", "realme", "xiaomi", "redmi", "poco", "vivo", "huawei", "honor", "samsung")
+    val oplusPhone: Boolean = Build.MANUFACTURER.lowercase() in setOf("oneplus", "oppo", "realme")
 
     fun init(ctx: Context) {
         prefs = ctx.getSharedPreferences("platecam", Context.MODE_PRIVATE)
@@ -88,7 +136,70 @@ object PlateCam {
             timestamp = prefs.getBoolean("timestamp", d.timestamp),
             thermalGuard = prefs.getBoolean("thermalGuard", d.thermalGuard),
             standby = prefs.getBoolean("standby", d.standby),
+            keepAwake = prefs.getBoolean("keepAwake", d.keepAwake),
         )
+        share.value = ShareConfig(
+            enabled = prefs.getBoolean("shareEnabled", false),
+            user = prefs.getString("shareUser", null).orEmpty(),
+            pass = prefs.getString("sharePass", null).orEmpty(),
+        )
+        // Someone who only shared with a password must not find an open stream after updating.
+        openLink.value = prefs.getBoolean("openLink", !share.value.enabled)
+        // Decided once: turning sharing on later must not change it at the next launch.
+        if (!prefs.contains("openLink")) setOpenLink(openLink.value)
+        // Before 1.2 the Workbench switch was the only thing that survived a restart.
+        on.value = prefs.getBoolean("on", share.value.enabled)
+        guideDone.value = prefs.getBoolean("guideDone", false)
+        killedAt.value = prefs.getLong("killedAt", 0L)
+        if (on.value) noteKill(ctx)
+    }
+
+    /** The camera was meant to be on, yet the process is new: was it the phone that closed it? */
+    private fun noteKill(ctx: Context) {
+        if (Build.VERSION.SDK_INT < 30) return
+        val last = runCatching {
+            ctx.getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(ctx.packageName, 0, 1).firstOrNull()
+        }.getOrNull() ?: return
+        val byPhone = last.reason == ApplicationExitInfo.REASON_OTHER || last.reason == ApplicationExitInfo.REASON_LOW_MEMORY ||
+            last.reason == ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE || last.reason == ApplicationExitInfo.REASON_SIGNALED
+        // An older entry belongs to an earlier session, not to this one.
+        if (!byPhone || last.timestamp < prefs.getLong("aliveAt", 0L)) return
+        killedAt.value = last.timestamp
+        guideDone.value = false
+        prefs.edit { putLong("killedAt", last.timestamp); putBoolean("guideDone", false) }
+    }
+
+    fun setOn(v: Boolean) {
+        on.value = v
+        prefs.edit { putBoolean("on", v); putLong("aliveAt", System.currentTimeMillis()) }
+        if (!v) setKillSeen()
+    }
+
+    fun stillAlive() = prefs.edit { putLong("aliveAt", System.currentTimeMillis()) }
+
+    fun setOpenLink(v: Boolean) {
+        openLink.value = v
+        prefs.edit { putBoolean("openLink", v) }
+    }
+
+    fun setGuideDone() {
+        guideDone.value = true
+        prefs.edit { putBoolean("guideDone", true) }
+        setKillSeen()
+    }
+
+    fun setKillSeen() {
+        killedAt.value = 0L
+        prefs.edit { putLong("killedAt", 0L) }
+    }
+
+    fun setShare(enabled: Boolean = share.value.enabled, user: String = share.value.user, pass: String = share.value.pass) {
+        share.value = ShareConfig(enabled, user, pass)
+        prefs.edit {
+            putBoolean("shareEnabled", enabled)
+            putString("shareUser", user)
+            putString("sharePass", pass)
+        }
     }
 
     fun update(block: (StreamConfig) -> StreamConfig) {
@@ -103,6 +214,7 @@ object PlateCam {
             putBoolean("timestamp", c.timestamp)
             putBoolean("thermalGuard", c.thermalGuard)
             putBoolean("standby", c.standby)
+            putBoolean("keepAwake", c.keepAwake)
         }
     }
 

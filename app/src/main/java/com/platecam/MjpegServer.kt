@@ -131,6 +131,7 @@ class MjpegServer(context: Context, val port: Int, private val handler: Handler)
         )
         out.flush()
         FrameHub.clientJoined()
+        FrameHub.viewers[s] = Viewer(s.inetAddress?.hostAddress.orEmpty(), System.currentTimeMillis(), workbench = false)
         try {
             var seq = -1L
             while (running && !s.isClosed) {
@@ -146,6 +147,7 @@ class MjpegServer(context: Context, val port: Int, private val handler: Handler)
                 FrameHub.bytesSent.addAndGet(f.jpeg.size.toLong())
             }
         } finally {
+            FrameHub.viewers.remove(s)
             FrameHub.clientLeft()
         }
     }

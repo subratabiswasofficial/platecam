@@ -39,7 +39,12 @@ class YuvJpegEncoder {
     private val rect = Rect()
     private val stamper = Stamper()
 
-    fun encode(image: ImageProxy, rotationDegrees: Int, quality: Int, timestamp: Boolean): Encoded {
+    private var curW = 0
+    private var curH = 0
+    private var small = ByteArray(0)
+
+    /** Loads one upright frame. Call [jpeg] and/or [jpegWithin] afterwards. */
+    fun load(image: ImageProxy, rotationDegrees: Int, timestamp: Boolean) {
         val w = image.width and 1.inv()
         val h = image.height and 1.inv()
         val planes = image.planes
@@ -107,10 +112,52 @@ class YuvJpegEncoder {
 
         if (timestamp) stamper.apply(dst, ow, oh)
 
+        curW = ow
+        curH = oh
+    }
+
+    /** The loaded frame at full size. */
+    fun jpeg(quality: Int): Encoded = compress(nv21, curW, curH, quality)
+
+    fun fits(longSide: Int, shortSide: Int) = maxOf(curW, curH) <= longSide && minOf(curW, curH) <= shortSide
+
+    /** The loaded frame, shrunk by a whole-number factor if needed to fit the given size. */
+    fun jpegWithin(longSide: Int, shortSide: Int, quality: Int): Encoded {
+        var f = 1
+        while (maxOf(curW, curH) / f > longSide || minOf(curW, curH) / f > shortSide) f++
+        if (f == 1) return jpeg(quality)
+        val w = (curW / f) and 1.inv()
+        val h = (curH / f) and 1.inv()
+        if (small.size != w * h * 3 / 2) small = ByteArray(w * h * 3 / 2)
+        val src = nv21
+        val dst = small
+        val area = f * f
+        var d = 0
+        for (y in 0 until h) for (x in 0 until w) {
+            var sum = 0
+            for (j in 0 until f) {
+                val row = (y * f + j) * curW + x * f
+                for (i in 0 until f) sum += src[row + i].toInt() and 0xFF
+            }
+            dst[d++] = (sum / area).toByte()
+        }
+        val base = curW * curH
+        for (y in 0 until h / 2) {
+            val row = base + y * f * curW
+            for (x in 0 until w / 2) {
+                val s = row + x * f * 2
+                dst[d++] = src[s]
+                dst[d++] = src[s + 1]
+            }
+        }
+        return compress(dst, w, h, quality)
+    }
+
+    private fun compress(data: ByteArray, w: Int, h: Int, quality: Int): Encoded {
         out.reset()
-        rect.set(0, 0, ow, oh)
-        YuvImage(dst, ImageFormat.NV21, ow, oh, null).compressToJpeg(rect, quality.coerceIn(20, 100), out)
-        return Encoded(out.toByteArray(), ow, oh)
+        rect.set(0, 0, w, h)
+        YuvImage(data, ImageFormat.NV21, w, h, null).compressToJpeg(rect, quality.coerceIn(20, 100), out)
+        return Encoded(out.toByteArray(), w, h)
     }
 
     private fun copyPlane(buf: ByteBuffer, reuse: ByteArray): ByteArray {

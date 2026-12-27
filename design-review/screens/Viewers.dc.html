@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Viewers</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&family=B612+Mono:wght@400;700&display=swap">
+<style>
+body{margin:0}
+a{color:#141A19}a:hover{color:#141A19}
+</style>
+</helmet>
+<div style="width: 360px; height: 800px; box-sizing: border-box; position: relative; overflow: hidden; background: #FFFFFF; color: #141A19; font: 400 16px/1.4 'B612', Verdana, sans-serif; display: flex; flex-direction: column">
+<h1 style="margin: 0; padding: 48px 16px 12px; font-size: 28px; line-height: 1.15">Viewers</h1>
+<section style="padding: 0 16px 20px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 12px"><div style="flex: 1"><h2 style="margin: 0; font-size: 16px">Share to Workbench</h2><p style="margin: 2px 0 0; font-size: 14px; color: #4C5654">With a password, on this Wi-Fi</p></div><button type="button" role="switch" aria-checked="true" aria-label="Share to Workbench" style="width: 60px; height: 48px; flex: none; padding: 0; border: 0; background: transparent; display: flex; align-items: center; justify-content: flex-end"><span style="width: 52px; height: 30px; box-sizing: border-box; border-radius: 15px; border: 2px solid #141A19; background: #141A19; display: flex; align-items: center; justify-content: flex-end; padding: 0 3px"><span style="width: 20px; height: 20px; border-radius: 10px; background: #FFFFFF"></span></span></button></div>
+<div style="padding: 12px; border-radius: 6px; background: #E9EDEC; font-size: 16px; line-height: 1.5"><span style="display: block; color: #4C5654">http://bench:••••••••@</span><span style="display: block; font-weight: 700">192.168.1.24:8081/stream</span></div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px"><button type="button" style="height: 52px; padding: 0 16px; border-radius: 6px; border: 1.5px solid #F26100; background: #F26100; color: #1A0B00; font: 700 16px 'B612', sans-serif; display: flex; align-items: center; justify-content: center; gap: 10px; white-space: nowrap; padding: 0 4px"><span>Copy address</span></button><a href="Login.dc.html" style="height: 52px; padding: 0 16px; border-radius: 6px; border: 1.5px solid #737D7A; background: transparent; color: #141A19; font: 700 16px 'B612', sans-serif; display: flex; align-items: center; justify-content: center; gap: 10px; white-space: nowrap; padding: 0 4px; box-sizing: border-box; text-decoration: none"><span>Change login</span></a></div></section>
+<section style="margin: 0 16px; padding: 16px 0 20px; border-top: 1px solid #D3D9D7; display: flex; flex-direction: column; gap: 12px"><div style="display: flex; align-items: center; gap: 12px"><div style="flex: 1"><h2 style="margin: 0; font-size: 16px">Open link</h2><p style="margin: 2px 0 0; font-size: 14px; color: #4C5654">No password. For browsers, Tailscale and OctoPrint.</p></div><button type="button" role="switch" aria-checked="false" aria-label="Open link" style="width: 60px; height: 48px; flex: none; padding: 0; border: 0; background: transparent; display: flex; align-items: center; justify-content: flex-end"><span style="width: 52px; height: 30px; box-sizing: border-box; border-radius: 15px; border: 2px solid #737D7A; background: #FFFFFF; display: flex; align-items: center; justify-content: flex-start; padding: 0 3px"><span style="width: 20px; height: 20px; border-radius: 10px; background: #737D7A"></span></span></button></div></section>
+<section style="margin: 0 16px; padding: 16px 0; border-top: 1px solid #D3D9D7; display: flex; flex-direction: column; gap: 8px"><h2 style="margin: 0; font-size: 16px">Watching now</h2><div style="display: flex; justify-content: space-between; gap: 12px"><span>192.168.1.30</span><span style="color: #4C5654">Workbench, 12 min</span></div><p style="margin: 0; font-size: 14px; color: #4C5654">Don’t know a device? Change the login.</p></section><nav aria-label="Main" style="height: 64px; flex: none; margin-top: auto; border-top: 1px solid #D3D9D7; padding: 0 12px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0"><a href="Main.dc.html" style="height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: #4C5654; font-size: 13px; font-weight: 400; box-shadow: none"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M3 8h3l2-3h8l2 3h3v11H3z"></path><circle cx="12" cy="13" r="3.6"></circle></svg><span>Camera</span></a><a href="Viewers.dc.html" aria-current="page" style="height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: #141A19; font-size: 13px; font-weight: 700; box-shadow: inset 0 3px 0 #141A19"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"></path><circle cx="12" cy="12" r="2.8"></circle></svg><span>Viewers</span></a><a href="Settings.dc.html" style="height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: #4C5654; font-size: 13px; font-weight: 400; box-shadow: none"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"></path><circle cx="15" cy="7" r="2"></circle><circle cx="9" cy="17" r="2"></circle></svg><span>Settings</span></a></nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":360,"height":800}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

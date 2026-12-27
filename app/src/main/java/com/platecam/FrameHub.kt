@@ -1,6 +1,7 @@
 package com.platecam
 
 import android.os.SystemClock
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
@@ -8,11 +9,10 @@ import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
 /**
- * Single-slot, latest-frame-wins exchange between the encoder and every consumer
- * (HTTP clients, the in-app preview). Slow clients never block the camera: they
- * simply skip to the newest frame.
+ * Single-slot, latest-frame-wins exchange between the encoder and its consumers.
+ * Slow clients never block the camera: they simply skip to the newest frame.
  */
-object FrameHub {
+open class FrameSlot {
     class Frame(val jpeg: ByteArray, val width: Int, val height: Int, val seq: Long, val time: Long)
 
     private val lock = ReentrantLock()
@@ -21,29 +21,6 @@ object FrameHub {
 
     @Volatile var latest: Frame? = null
         private set
-
-    val streamClients = AtomicInteger()
-    val previewWatchers = AtomicInteger()
-    val bytesSent = AtomicLong()
-
-    @Volatile private var burstUntil = 0L
-
-    /** Called (from any thread) when someone starts wanting frames. */
-    @Volatile var demandListener: (() -> Unit)? = null
-
-    fun hasDemand(): Boolean =
-        streamClients.get() > 0 || previewWatchers.get() > 0 || SystemClock.elapsedRealtime() < burstUntil
-
-    /** Temporary demand, e.g. a snapshot request. */
-    fun poke(ms: Long = 4000) {
-        burstUntil = maxOf(burstUntil, SystemClock.elapsedRealtime() + ms)
-        demandListener?.invoke()
-    }
-
-    fun clientJoined() { streamClients.incrementAndGet(); demandListener?.invoke() }
-    fun clientLeft() { streamClients.decrementAndGet() }
-    fun previewStarted() { previewWatchers.incrementAndGet(); demandListener?.invoke() }
-    fun previewStopped() { previewWatchers.decrementAndGet() }
 
     fun publish(jpeg: ByteArray, width: Int, height: Int) = lock.withLock {
         latest = Frame(jpeg, width, height, ++seq, System.currentTimeMillis())
@@ -80,4 +57,49 @@ object FrameHub {
         latest = null
         newFrame.signalAll()
     }
+}
+
+/** PlateCam's own feed (web viewer, OctoPrint, in-app preview), plus who currently wants frames. */
+object FrameHub : FrameSlot() {
+    /** Frames for "Share to Workbench": 720p at most, about 10 fps. */
+    val share = FrameSlot()
+
+    val streamClients = AtomicInteger()
+    val previewWatchers = AtomicInteger()
+    val shareClients = AtomicInteger()
+    val bytesSent = AtomicLong()
+    /** Everyone receiving video, keyed by connection. */
+    val viewers = ConcurrentHashMap<Any, Viewer>()
+
+    @Volatile private var burstUntil = 0L
+    @Volatile private var shareBurstUntil = 0L
+
+    /** Called (from any thread) when someone starts wanting frames. */
+    @Volatile var demandListener: (() -> Unit)? = null
+
+    fun hasMainDemand(): Boolean =
+        streamClients.get() > 0 || previewWatchers.get() > 0 || SystemClock.elapsedRealtime() < burstUntil
+
+    fun hasShareDemand(): Boolean =
+        shareClients.get() > 0 || SystemClock.elapsedRealtime() < shareBurstUntil
+
+    fun hasDemand(): Boolean = hasMainDemand() || hasShareDemand()
+
+    /** Temporary demand, e.g. a snapshot request. */
+    fun poke(ms: Long = 4000) {
+        burstUntil = maxOf(burstUntil, SystemClock.elapsedRealtime() + ms)
+        demandListener?.invoke()
+    }
+
+    fun pokeShare(ms: Long = 5000) {
+        shareBurstUntil = maxOf(shareBurstUntil, SystemClock.elapsedRealtime() + ms)
+        demandListener?.invoke()
+    }
+
+    fun clientJoined() { streamClients.incrementAndGet(); demandListener?.invoke() }
+    fun clientLeft() { streamClients.decrementAndGet() }
+    fun previewStarted() { previewWatchers.incrementAndGet(); demandListener?.invoke() }
+    fun previewStopped() { previewWatchers.decrementAndGet() }
+    fun shareJoined() { shareClients.incrementAndGet(); demandListener?.invoke() }
+    fun shareLeft() { shareClients.decrementAndGet() }
 }

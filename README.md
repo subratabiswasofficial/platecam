@@ -2,21 +2,45 @@
 
 Turn a spare Android phone into a 24/7 print-bed camera. The phone runs its own
 small web server and streams MJPEG over Wi-Fi, and over Tailscale from anywhere.
-No login needed.
+No login needed, plus an optional password-protected feed for the Workbench app.
 
 **Ready-to-install APK:** `PlateCam.apk` (about 1.9 MB, Android 8.0+).
 
 ## Setup
 
 1. Copy `PlateCam.apk` to the phone and install it (allow "install unknown apps" when asked).
-2. Open PlateCam and tap **Start streaming**. Grant the camera and notification permissions.
-3. Tap **Allow** on the "Keep running in the background" card so Android never pauses the stream.
+2. Open PlateCam and tap **Start camera**. Grant the camera and notification permissions.
+3. The start screen lists anything that could end a long print's video: no Wi-Fi, no charger, or battery
+   limits. Tap a warning to fix it.
 4. Install **Tailscale** on the phone and on your other devices, and sign in to the same account.
-   PlateCam then shows a `100.x.y.z:8080` address you can open from anywhere.
+   The **Viewers** tab then shows a `100.x.y.z:8080` address you can open from anywhere.
 5. Put the phone in front of the plate, rear camera facing the bed, plugged into a charger.
-   You can lock the screen: streaming continues in the background.
+6. **Leave PlateCam open and don't press the power button.** After a minute it turns the screen black by
+   itself. Double-tap to wake it.
 
-## URLs (replace the IP with your phone's address)
+## If the phone closes PlateCam
+
+OnePlus, Oppo, Xiaomi, Samsung and some other phones close apps after the screen locks, even an app that is
+streaming with battery limits off. No app can switch that off by itself. PlateCam does this instead:
+
+* **Keep the screen on** (Settings, on by default) keeps PlateCam in front with a black screen, so the
+  phone doesn't lock itself while you stream.
+* **Settings > Run in the background** lists the phone settings to change.
+* If PlateCam is closed anyway, you get an alert, usually within 10 minutes, with a **Start again** button.
+  PlateCam also starts again when you open it, and says when it was closed.
+
+## The three tabs
+
+* **Camera:** the whole picture as viewers see it, with zoom, brightness, focus, lamp and front/back camera.
+  Tap the picture to lock focus there, hold for auto focus. **Stop** ends every feed, and asks first if
+  someone is watching.
+* **Viewers:** who may watch (**Share to Workbench** with a password, **Open link** without one), the
+  addresses, and who is watching now.
+* **Settings:** picture, heat protection, sleep, port, and the phone's temperature and battery.
+
+The app follows the phone's light or dark theme and also works with the phone on its side.
+
+## URLs of the open link (replace the IP with your phone's address)
 
 | What | URL |
 | --- | --- |
@@ -30,6 +54,28 @@ No login needed.
 The web viewer supports tap to focus, light, zoom, exposure, view rotation, snapshot
 download and fullscreen. Keyboard shortcuts: F fullscreen, S snapshot, T light,
 R rotate, A auto focus.
+
+## Share to Workbench
+
+A separate, password-protected feed for the Workbench app, reachable on your Wi-Fi only.
+
+1. In the **Viewers** tab, turn on **Share to Workbench**.
+2. Choose a username and password (letters and numbers) and tap **Save login**.
+3. Tap **Copy address** and paste the address into Workbench. It looks like
+   `http://USERNAME:PASSWORD@192.168.x.x:8081/stream`.
+
+* `GET /stream` is MJPEG (`multipart/x-mixed-replace; boundary=frame`) at about 10 fps, up to 1280x720
+  (720x1280 when the phone is upright). `GET /snapshot.jpg` is the newest picture. Both need HTTP Digest login.
+* **Port:** the first free one from 8080 up, skipping the port set for PlateCam's own viewer (8080 by default),
+  so it is normally **8081**. That keeps the address the same whichever you switch on first.
+* **Wi-Fi only:** it listens on the phone's Wi-Fi address, not on mobile data or Tailscale.
+* **It is separate from the open link**, which has no password. Turn **Open link** off if you want only
+  password-protected video. **Stop** on the Camera tab ends both.
+* With no viewers the camera turns off after 10 seconds and wakes when Workbench connects.
+* PlateCam sends an alert if sharing stops, for example when Wi-Fi drops or the phone restarts. After a
+  restart, open PlateCam once to resume; Android doesn't let apps reopen the camera by themselves.
+* When the phone overheats, thermal protection lowers this feed too (to 5 fps, or 2 fps at worst).
+* Digest login hides the password, but the video itself is not encrypted. Don't forward this port to the internet.
 
 ## Built for a phone that is always charging
 

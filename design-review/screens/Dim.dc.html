@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dimmed for the night</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&family=B612+Mono:wght@400;700&display=swap">
+<style>
+body{margin:0}
+a{color:#141A19}a:hover{color:#141A19}
+</style>
+</helmet>
+<div style="width: 360px; height: 800px; box-sizing: border-box; position: relative; overflow: hidden; background: #000000; color: #9AA3A0; font: 400 16px/1.4 'B612', Verdana, sans-serif; display: flex; flex-direction: column">
+<a href="Main.dc.html" style="flex: 1; padding: 0 24px; display: flex; flex-direction: column; justify-content: center; gap: 8px; text-decoration: none; color: #9AA3A0"><span style="font-size: 72px; line-height: 1.4; font-weight: 700">Live</span><span style="font-size: 20px">1 watching</span><span style="font-size: 20px">31°, charging</span><span style="margin-top: 40px; font-size: 16px">Double-tap to wake</span></a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":360,"height":800}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
